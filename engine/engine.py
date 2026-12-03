@@ -9,6 +9,8 @@ CHAMP = (201, 178, 124)
 SLATE = (132, 150, 170)
 GRAY = (141, 141, 141)
 DIM = (60, 60, 60)
+# Frame settings a renderer may change (white theme: white bg, no vignette/grain).
+CFG = {"bg": BG, "post": True}
 
 FD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts") + "/"
 _cache = {}
@@ -118,10 +120,12 @@ class Glow:
         self.used = False
 
 def frame(t, total, draw_fn):
-    im = Image.new("RGB", (W, H), BG)
+    im = Image.new("RGB", (W, H), CFG["bg"])
     d = ImageDraw.Draw(im, "RGBA")
     g = Glow()
     draw_fn(im, d, t, g) if draw_fn.__code__.co_argcount == 4 else draw_fn(im, d, t)
+    if not CFG["post"]:
+        return im
     a = np.asarray(im).astype(np.float32)
     if g.used:
         small = g.im.resize((W // 4, H // 4)).filter(ImageFilter.GaussianBlur(7)).resize((W, H))

@@ -20,6 +20,14 @@ spec = {
   "out": "/path/out.mp4"
 }
 Total length = 0.8 s cover + scenes + 2.2 s end card.
+
+THEME (Dec 3, 2026): "theme": "white" (default from Dec 4, 2026) = the Nike-app direction of the white
+redesign: white page, bold black Inter Tight in sentence case (no tracked capitals),
+left-aligned, black hairlines, solid/outlined black bars, a black pill on the end card.
+The masthead wordmark stays in the Caslon serif (the Tribune's publication voice).
+Write every text field in sentence case for the white theme. Line styles:
+"regular"/"champ"/"italic" = bold headline, "gray" = medium kicker line.
+"theme": "dark" = the original dark/serif look.
 """
 import sys, json, os, subprocess, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -28,6 +36,10 @@ from PIL import Image, ImageEnhance
 import numpy as np
 
 SPEC = json.load(open(sys.argv[1]))
+from datetime import datetime, timedelta, timezone
+# White theme is the default from Dec 4, 2026 (ET); tonight's Dec 3 posts keep the dark look.
+_today_et = (datetime.now(timezone.utc) - timedelta(hours=5)).date().isoformat()
+THEME = SPEC.get("theme", "white" if _today_et >= "2026-12-04" else "dark")
 INTRO = 0.8
 STYLE = {"regular": ("Caslon-Regular", IVORY), "italic": ("Caslon-Italic", IVORY),
          "champ": ("Caslon-Italic", CHAMP), "gray": ("Caslon-Regular", GRAY)}
@@ -116,18 +128,129 @@ def draw(im, d, t, g):
                 text(d, (90 + w + 30, y + 5), disp, font("Caslon-Regular", 54), IVORY, a, anchor="lm")
     endcard(d, t, END0, TOTAL)
 
+
+
+# ---------------- white theme (Nike-app direction) ----------------
+WHITE = (255, 255, 255); INK = (11, 11, 11)
+LX = 90; MAXW = W - 2 * LX
+LABELS = {"THE NUMBER": "The number", "WHITEBOARD": "Whiteboard", "WOMEN'S SPOTLIGHT": "Women's spotlight",
+          "FROM THE TRIBUNE": "From the Tribune", "TONIGHT": "Tonight", "FINAL": "Final", "THE TRIBUNE": "The Tribune"}
+def wlabel():
+    l = SPEC.get("label", "The Tribune")
+    return LABELS.get(l, l[:1] + l[1:].lower() if l.isupper() else l)
+
+def ltext(d, x, y, s, f, c, a, anchor="ls"):
+    if a > 0:
+        d.text((x, y), s, font=f, fill=col(c, a), anchor=anchor)
+
+def wblock(d, lines, cy, a, size=104, rise=0.0, color=INK):
+    """Left-aligned stack; 'gray' lines are medium-weight kickers at 0.42 size."""
+    rows = []
+    for txt, st in lines:
+        if st == "gray":
+            f = font("InterTight-SemiBold", max(34, int(size * 0.42))); gap = 1.6
+        else:
+            f = font("InterTight-Bold", size); gap = 1.06
+        for ln in wrap(d, txt, f, MAXW):
+            rows.append((ln, f, f.size * gap))
+    h = sum(r[2] for r in rows)
+    y = cy - h / 2 + rise
+    for ln, f, step in rows:
+        y += step
+        ltext(d, LX, y - step * 0.22, ln, f, color, a)
+
+def wchrome(d, t, total, color=INK, a=None):
+    a = ease(t / 0.6) if a is None else a
+    ltext(d, LX, 170, "The Substitution Tribune", font("Caslon-Regular", 40), color, a)
+    ltext(d, W - LX, 170, wlabel(), font("InterTight-SemiBold", 30), color, a, anchor="rs")
+    d.line([(LX, 205), (W - LX, 205)], fill=col(color, a), width=2)
+
+def wpill(d, cx, cy, s, f, a, fill=INK, fg=WHITE):
+    tw = d.textlength(s, font=f); h = f.size * 2.2; w = tw + f.size * 2.4
+    d.rounded_rectangle([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], radius=h / 2, fill=col(fill, a))
+    text(d, (cx, cy), s, f, fg, a)
+
+def draw_white(im, d, t, g):
+    if t < INTRO:
+        im.paste(COVER)
+        a = 1.0 if t < 0.5 else 1 - (t - 0.5) / 0.3
+        c = SPEC["cover"]
+        wchrome(d, 1, 1, WHITE, a)
+        wblock(d, c["lines"], 1290, a, size=124, color=WHITE)
+        if c.get("kicker"):
+            ltext(d, LX, 1500, c["kicker"], font("InterTight-SemiBold", 36), WHITE, a)
+        if c.get("credit"):
+            ltext(d, LX, 1840, c["credit"], font("Inter-Medium", 19), WHITE, 0.8 * a)
+        if t > 0.5:
+            im.paste(Image.blend(im, Image.new("RGB", (W, H), WHITE), (t - 0.5) / 0.3))
+        return
+    wchrome(d, t, TOTAL)
+    d.line([(LX, 1700), (LX + MAXW * clamp(t / TOTAL), 1700)], fill=col(INK, 1), width=4)
+    for sc, s0 in zip(SCENES, starts):
+        s1 = s0 + sc.get("dur", 3.0)
+        a = env(t, s0, s1)
+        if a <= 0:
+            continue
+        rise = (1 - ease((t - s0) / 0.6)) * 30
+        ty = sc["type"]
+        if ty == "statement":
+            wblock(d, sc["lines"], 900, a, size=sc.get("size", 104), rise=rise)
+        elif ty == "number":
+            ltext(d, LX - 12, 1000 + rise, sc["value"], font("InterTight-Bold", sc.get("vsize", 400)), INK, a)
+            if sc.get("unit"):
+                ltext(d, LX, 1110, sc["unit"], font("InterTight-Bold", 72), INK, a)
+            if sc.get("caption"):
+                f = font("InterTight-Medium", 42); y = 1210
+                for ln in wrap(d, sc["caption"], f, MAXW):
+                    ltext(d, LX, y, ln, f, INK, a); y += 54
+        elif ty == "list":
+            if sc.get("title"):
+                wblock(d, [[sc["title"], "regular"]], 470, a, size=84)
+            rows = sc["rows"]; top = 620
+            for i, (l, r) in enumerate(rows):
+                u = ease((t - s0 - 0.2 - i * 0.15) / 0.5) * a
+                y = top + i * 130
+                d.line([(LX, y), (W - LX, y)], fill=col(INK, u), width=2)
+                ltext(d, LX, y + 82, l, font("InterTight-Bold", 44), INK, u)
+                ltext(d, W - LX, y + 82, r, font("InterTight-Medium", 40), INK, u, anchor="rs")
+            d.line([(LX, top + len(rows) * 130), (W - LX, top + len(rows) * 130)], fill=col(INK, a), width=2)
+        elif ty == "bars":
+            if sc.get("title"):
+                wblock(d, [[sc["title"], "regular"]], 520, a, size=84)
+            items = sc["items"]; mx = sc.get("max") or max(v for _, v, _ in items)
+            p = ease((t - s0 - 0.3) / 1.2)
+            for i, (lab, v, disp) in enumerate(items):
+                y = 760 + i * 230
+                ltext(d, LX, y - 40, lab, font("InterTight-SemiBold", 38), INK, a)
+                w = max(4, 640 * (v / mx) * p)
+                if i == 0:
+                    d.rectangle([LX, y, LX + w, y + 70], fill=col(INK, a))
+                else:
+                    d.rectangle([LX, y, LX + w, y + 70], outline=col(INK, a), width=4)
+                ltext(d, LX + w + 30, y + 64, disp, font("InterTight-Bold", 80), INK, a)
+    # end card
+    a = env(t, END0, TOTAL + 1, fin=0.5, fout=0)
+    if a > 0:
+        text(d, (W / 2, 860), "The Substitution", font("Caslon-Regular", 96), INK, a)
+        text(d, (W / 2, 970), "Tribune", font("Caslon-Italic", 96), INK, a)
+        wpill(d, W / 2, 1130, "tribune.substitution.app", font("InterTight-SemiBold", 34), a)
+
+DRAW = draw_white if THEME == "white" else draw
+if THEME == "white":
+    CFG["bg"] = WHITE; CFG["post"] = False
+
 if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[2] == "--preview":
         # contact sheet of key moments for checking before a full render
         ts = [0.2] + [s0 + 1.2 for s0 in starts] + [END0 + 1.2]
-        ims = [frame(x, TOTAL, draw).resize((270, 480)) for x in ts]
+        ims = [frame(x, TOTAL, DRAW).resize((270, 480)) for x in ts]
         sheet = Image.new("RGB", (270 * len(ims), 480))
         for i, x in enumerate(ims):
             sheet.paste(x, (270 * i, 0))
         sheet.save(SPEC["out"][:-4] + "_preview.png"); print("preview", SPEC["out"][:-4] + "_preview.png"); sys.exit(0)
     out = SPEC["out"]
     silent = out[:-4] + ".silent.mp4"
-    render(silent, TOTAL, draw)
+    render(silent, TOTAL, DRAW)
     m = SPEC.get("music")
     if m:
         cmd = ["ffmpeg", "-v", "error", "-y", "-i", silent, "-ss", str(m.get("start", 0)), "-i", m["file"],
