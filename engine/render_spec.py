@@ -21,13 +21,12 @@ spec = {
 }
 Total length = 0.8 s cover + scenes + 2.2 s end card.
 
-THEME (Dec 3, 2026): "theme": "white" (default from Dec 4, 2026) = the Nike-app direction of the white
-redesign: white page, bold black Inter Tight in sentence case (no tracked capitals),
-left-aligned, black hairlines, solid/outlined black bars, a black pill on the end card.
-The masthead wordmark stays in the Caslon serif (the Tribune's publication voice).
-Write every text field in sentence case for the white theme. Line styles:
-"regular"/"champ"/"italic" = bold headline, "gray" = medium kicker line.
-"theme": "dark" = the original dark/serif look.
+THEME: "dark" = the Tribune look (default again from Dec 5, 2026): black field, ivory Caslon serif,
+champagne accents, slate/gray supporting text, tracked small-caps labels. Write labels, kickers, credits and
+list/bar labels in CAPITALS as in the example above; headlines in sentence case.
+Line styles: "regular" = ivory, "italic" = ivory italic, "champ" = champagne italic, "gray" = gray.
+"theme": "white" = the Nike-app direction tried Dec 4-5, 2026 (white page, bold black Inter Tight, sentence
+case everywhere, black pill end card). Kept for reference; not used for Tribune social posts.
 """
 import sys, json, os, subprocess, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -37,9 +36,8 @@ import numpy as np
 
 SPEC = json.load(open(sys.argv[1]))
 from datetime import datetime, timedelta, timezone
-# White theme is the default from Dec 4, 2026 (ET); tonight's Dec 3 posts keep the dark look.
-_today_et = (datetime.now(timezone.utc) - timedelta(hours=5)).date().isoformat()
-THEME = SPEC.get("theme", "white" if _today_et >= "2026-12-04" else "dark")
+# Dark (Tribune) theme is the default again from Dec 5, 2026. The white theme (Dec 4-5) is opt-in only.
+THEME = SPEC.get("theme", "dark")
 INTRO = 0.8
 STYLE = {"regular": ("Caslon-Regular", IVORY), "italic": ("Caslon-Italic", IVORY),
          "champ": ("Caslon-Italic", CHAMP), "gray": ("Caslon-Regular", GRAY)}
