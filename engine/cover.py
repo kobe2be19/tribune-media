@@ -1,8 +1,8 @@
 """Tribune article cover (Substack cover image / social preview), in the same dark look as the social videos.
 
 Usage:  python3 engine/cover.py spec.json out.png
-Size: 1456x970 (3:2, Substack's thumbnail crop). Keep everything important in the middle 80%:
-the website's Tribune hero crops a little off the top and bottom.
+Size: 1456x970 (3:2, Substack's thumbnail crop). Substack's front-page hero crops to about 1.8:1, cutting
+~90 px off the top and bottom, so all text sits between y=150 and y=880.
 
 Spec:
 {
@@ -45,9 +45,9 @@ CX = [W / 2]
 
 def frame(d, series, footer=True):
     W2 = CX[0]
-    text(d, (W2, 92 * S), "THE SUBSTITUTION TRIBUNE", F("Inter-SemiBold", 22), IVORY, spacing=6 * S)
-    d.line([(W2 - 46 * S, 126 * S), (W2 + 46 * S, 126 * S)], fill=CHAMP + (255,), width=2 * S)
-    text(d, (W2, 156 * S), series.upper(), F("Inter-Medium", 18), SLATE, spacing=5 * S)
+    text(d, (W2, 170 * S), "THE SUBSTITUTION TRIBUNE", F("Inter-SemiBold", 22), IVORY, spacing=6 * S)
+    d.line([(W2 - 46 * S, 204 * S), (W2 + 46 * S, 204 * S)], fill=CHAMP + (255,), width=2 * S)
+    text(d, (W2, 234 * S), series.upper(), F("Inter-Medium", 18), SLATE, spacing=5 * S)
     if footer:
         text(d, (W / 2, H - 84 * S), "TRIBUNE.SUBSTITUTION.APP", F("Inter-Medium", 15), GRAY, spacing=4 * S)
 
