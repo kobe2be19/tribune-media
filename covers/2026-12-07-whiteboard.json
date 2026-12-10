@@ -1,0 +1,5 @@
+{"series": "The Whiteboard", "kind": "court", "title": "Floppy", "ball": "1",
+ "players": {"1": [0.5, 0.80], "4": [0.34, 0.42], "5": [0.66, 0.42], "2": [0.38, 0.16], "3": [0.62, 0.16]},
+ "arrows": [{"from": [0.36, 0.22], "to": [0.12, 0.50], "bend": -0.45, "style": "champ"},
+            {"from": [0.64, 0.22], "to": [0.88, 0.50], "bend": 0.45, "style": "champ"},
+            {"from": [0.36, 0.36], "to": [0.47, 0.20], "bend": 0.0, "style": "ivory", "dash": true}]}
