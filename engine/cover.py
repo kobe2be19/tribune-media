@@ -18,6 +18,14 @@ statement: "lines": [["Write the first sub", "regular"], ["before the lead feels
 court:     "title": "Floppy", "players": {"1": [0.5, 0.78], ...} (x, y in 0..1 of the half court, basket at top),
            "ball": "1", "arrows": [{"from": [x, y], "to": [x, y], "bend": 0.15, "style": "champ|ivory", "dash": false}]
 card:      "title": "The first substitution", "rows": 5, "check": 2, "clock": "16:00"
+photo:     THE DEFAULT for articles (John, Dec 10, 2026: the main image is a player, coach, crowd, or an image of
+           the team or venue). "image": path to the photo, "focus": [x, y] (0..1, the point to keep in frame),
+           "lines": [["One short claim.", "champ"]] (optional, at most 2 short lines),
+           "credit": "PHOTO: <AUTHOR> / <LICENSE>, WIKIMEDIA COMMONS (CROPPED)" (required),
+           "align": "center" | "left" | "right" (optional; move the text off a face).
+           Photo rules are the social rules in tribune-ops/social-daily-rules.md (Commons CC0 / CC BY / CC BY-SA /
+           public domain or a cleared shooter, adults only, people first, no logos as the subject, players only
+           from the teams in the piece).
 Colors, fonts and labels match engine.py and render_spec.py (dark theme). Never logos, team marks or photos.
 """
 import sys, json, os, math
@@ -33,11 +41,15 @@ STY = {"regular": ("Caslon-Regular", IVORY), "italic": ("Caslon-Italic", IVORY),
 def F(name, size):
     return font(name, int(size * S))
 
-def frame(d, series):
-    text(d, (W / 2, 92 * S), "THE SUBSTITUTION TRIBUNE", F("Inter-SemiBold", 22), IVORY, spacing=6 * S)
-    d.line([(W / 2 - 46 * S, 126 * S), (W / 2 + 46 * S, 126 * S)], fill=CHAMP + (255,), width=2 * S)
-    text(d, (W / 2, 156 * S), series.upper(), F("Inter-Medium", 18), SLATE, spacing=5 * S)
-    text(d, (W / 2, H - 84 * S), "TRIBUNE.SUBSTITUTION.APP", F("Inter-Medium", 15), GRAY, spacing=4 * S)
+CX = [W / 2]
+
+def frame(d, series, footer=True):
+    W2 = CX[0]
+    text(d, (W2, 92 * S), "THE SUBSTITUTION TRIBUNE", F("Inter-SemiBold", 22), IVORY, spacing=6 * S)
+    d.line([(W2 - 46 * S, 126 * S), (W2 + 46 * S, 126 * S)], fill=CHAMP + (255,), width=2 * S)
+    text(d, (W2, 156 * S), series.upper(), F("Inter-Medium", 18), SLATE, spacing=5 * S)
+    if footer:
+        text(d, (W / 2, H - 84 * S), "TRIBUNE.SUBSTITUTION.APP", F("Inter-Medium", 15), GRAY, spacing=4 * S)
 
 def hline_arrow(d, x0, x1, y, c, w):
     d.line([(x0, y), (x1 - 12 * S, y)], fill=c + (255,), width=w * S)
@@ -149,11 +161,39 @@ def card(d, sp):
     if sp.get("title"):
         text(d, (W / 2, top + chh + 58 * S), sp["title"], F("Caslon-Italic", 44), CHAMP)
 
-KINDS = {"score": score, "number": number, "statement": statement, "court": court, "card": card}
+def photo_bg(path, focus):
+    import numpy as np
+    from PIL import ImageEnhance
+    src = Image.open(path).convert("RGB")
+    sc = max(W / src.width, H / src.height)
+    im = src.resize((int(src.width * sc) + 1, int(src.height * sc) + 1), Image.LANCZOS)
+    fx, fy = focus
+    x0 = int(min(max(fx * im.width - W / 2, 0), im.width - W)); y0 = int(min(max(fy * im.height - H / 2, 0), im.height - H))
+    im = ImageEnhance.Color(im.crop((x0, y0, x0 + W, y0 + H))).enhance(0.85)
+    yy = np.linspace(0, 1, H)[:, None, None]
+    top = np.clip(0.62 - yy * 1.9, 0, 0.62)          # darker band behind the masthead
+    bot = np.clip((yy - 0.55) * 1.5, 0, 0.6)         # darker floor behind the claim and credit
+    a = np.asarray(im).astype(np.float32) * (1 - 0.30) * (1 - top) * (1 - bot)
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8)).convert("RGBA")
+
+def photo(d, sp):
+    lines = sp.get("lines", []); size = 64; lh = size * 1.2 * S
+    base = H - 190 * S - lh * (len(lines) - 1)
+    for i, (t, st) in enumerate(lines):
+        fn, c = STY.get(st, STY["regular"])
+        text(d, (CX[0], base + i * lh), t, F(fn, size), c)
+    text(d, (CX[0], H - 112 * S), sp["credit"].upper(), F("Inter-Medium", 13), IVORY, 0.8, spacing=2 * S)
+
+KINDS = {"photo": photo, "score": score, "number": number, "statement": statement, "court": court, "card": card}
 
 def render(sp, out):
-    im = Image.new("RGBA", (W, H), BG + (255,)); d = ImageDraw.Draw(im)
-    frame(d, sp["series"]); KINDS[sp["kind"]](d, sp)
+    CX[0] = {"left": W * 0.30, "right": W * 0.70}.get(sp.get("align", "center"), W / 2)
+    if sp["kind"] == "photo":
+        im = photo_bg(sp["image"], sp.get("focus", [0.5, 0.5]))
+    else:
+        im = Image.new("RGBA", (W, H), BG + (255,))
+    d = ImageDraw.Draw(im)
+    frame(d, sp["series"], footer=sp["kind"] != "photo"); KINDS[sp["kind"]](d, sp)
     im.convert("RGB").resize((W // S, H // S), Image.LANCZOS).save(out, quality=92)
 
 if __name__ == "__main__":

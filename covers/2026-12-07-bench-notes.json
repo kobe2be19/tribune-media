@@ -1,1 +1,22 @@
-{"series": "Bench Notes", "kind": "card", "title": "Written before tip.", "rows": 5, "check": 2, "clock": "16:00"}
+{
+ "series": "Bench Notes",
+ "kind": "photo",
+ "image": "covers/photos/2026-12-07-bench-notes.jpg",
+ "focus": [
+  0.3,
+  0.4
+ ],
+ "lines": [
+  [
+   "Write the first sub",
+   "champ"
+  ],
+  [
+   "before tip.",
+   "champ"
+  ]
+ ],
+ "credit": "Photo: CCS Pictures (Jonathan Mailhes) / CC BY-SA 2.0, Wikimedia Commons (cropped)",
+ "source": "https://commons.wikimedia.org/wiki/File:Joni_Taylor.jpg",
+ "align": "right"
+}

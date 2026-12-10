@@ -1,3 +1,4 @@
-{"series": "Analytics", "kind": "score", "teams": "UNC Wilmington · Valparaiso",
- "rows": [["Half", "50–26", "regular"], ["End of regulation", "75–75", "champ"]],
- "foot": "Win probability 99.6% → 47.4%"}
+{"series": "Analytics", "kind": "photo", "image": "covers/photos/2026-12-07-analytics.jpg", "focus": [0.35, 0.3],
+ "lines": [["A 24-point lead, gone in a half.", "champ"]],
+ "credit": "Photo: UNCW / Autumn Beam / CC BY 2.0, Wikimedia Commons (cropped)",
+ "source": "https://commons.wikimedia.org/wiki/File:20081017_Sammy_C._Hawk.jpg"}
