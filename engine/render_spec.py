@@ -14,12 +14,17 @@ spec = {
      {"type": "statement", "lines": [["text", "regular|italic|champ|gray"]], "dur": 3.0},
      {"type": "number", "value": "22.6", "unit": "feet", "caption": "AVERAGE DISTANCE", "dur": 3.0},
      {"type": "list", "title": "Last night", "rows": [["NEVADA 57", "56 WASHINGTON ST."]], "dur": 4.0},
-     {"type": "bars", "title": "Threes made", "items": [["HAWKS", 19, "19/42"], ["KNICKS", 11, "11/39"]], "dur": 4.0}
+     {"type": "bars", "title": "Threes made", "items": [["HAWKS", 19, "19/42"], ["KNICKS", 11, "11/39"]], "dur": 4.0},
+     {"type": "endcard", "kind": "app", "hook": "The coaching app for the bench.", "dur": 1.5}
   ],
+  "endcard": {"kind": "app", "hook": "The coaching app for the bench.", "dur": 1.5},
+  # endcard kinds: "app" (Substitution + hook + SUBSTITUTION.APP) or "tribune"
+  # (masthead + headline + TRIBUNE.SUBSTITUTION.APP). Prefer a last scene of type
+  # "endcard", or set top-level "endcard". Duration defaults to 1.5 s (was 2.2).
   "music": {"file": "/path/Fourth Quarter.mp3", "start": 111},
   "out": "/path/out.mp4"
 }
-Total length = 0.8 s cover + scenes + 2.2 s end card.
+Total length = 0.8 s cover + scenes + 1.5 s end card.
 
 THEME: "dark" = the Tribune look (default again from Dec 5, 2026): black field, ivory Caslon serif,
 champagne accents, slate/gray supporting text, tracked small-caps labels. Write labels, kickers, credits and
@@ -55,12 +60,19 @@ def cover_image(path):
     return Image.fromarray(a)
 
 COVER = cover_image(SPEC["cover"]["image"])
-SCENES = SPEC["scenes"]
+# If the last scene is an endcard, it IS the trailing card (no second automatic one).
+_raw_scenes = SPEC["scenes"]
+_last = _raw_scenes[-1] if _raw_scenes else None
+_inline_end = _last is not None and _last.get("type") == "endcard"
+SCENES = _raw_scenes[:-1] if _inline_end else list(_raw_scenes)
+END_CFG = dict(_last) if _inline_end else dict(SPEC.get("endcard") or {"kind": "app"})
+END_CFG.setdefault("kind", "app")
+END_DUR = float(END_CFG.get("dur", 1.5))
 starts = []; t0 = INTRO
 for sc in SCENES:
     starts.append(t0); t0 += sc.get("dur", 3.0)
 END0 = t0
-TOTAL = END0 + 2.2
+TOTAL = END0 + END_DUR
 
 def lines_block(d, lines, cy, a, size=96, rise=0.0):
     n = len(lines); lh = size * 1.25
@@ -84,7 +96,8 @@ def draw(im, d, t, g):
         if t > 0.5:
             im.paste(Image.blend(im, Image.new("RGB", (W, H), BG), (t - 0.5) / 0.3))
         return
-    chrome(d, SPEC.get("label", "THE TRIBUNE"), t, TOTAL)
+    if t < END0:
+        chrome(d, SPEC.get("label", "THE TRIBUNE"), t, TOTAL)
     for sc, s0 in zip(SCENES, starts):
         s1 = s0 + sc.get("dur", 3.0)
         a = env(t, s0, s1)
@@ -124,7 +137,10 @@ def draw(im, d, t, g):
                 d.rectangle([90, y - 20, 90 + w, y + 30], fill=col(c, a))
                 g.d.rectangle([90, y - 20, 90 + w, y + 30], fill=col(c, 0.35 * a)); g.used = True
                 text(d, (90 + w + 30, y + 5), disp, font("Caslon-Regular", 54), IVORY, a, anchor="lm")
-    endcard(d, t, END0, TOTAL)
+        elif ty == "endcard":
+            # Handled as the trailing card; kept here so an inline mid-spec endcard still draws.
+            endcard(d, t, s0, s1, sc)
+    endcard(d, t, END0, TOTAL, END_CFG)
 
 
 

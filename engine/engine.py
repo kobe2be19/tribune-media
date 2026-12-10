@@ -81,12 +81,36 @@ def chrome(d, label, t, total):
     # progress hairline
     d.line([(90, 1610), (90 + 900 * clamp(t / total), 1610)], fill=col(DIM, 1), width=2)
 
-def endcard(d, t, start, total):
+def endcard(d, t, start, total, cfg=None):
+    """Dark-theme end card (last ~1.5 s).
+
+    cfg kinds:
+      app     — ivory "Substitution", champagne italic hook, small-caps SUBSTITUTION.APP
+      tribune — masthead, ivory headline, small-caps TRIBUNE.SUBSTITUTION.APP
+    Legacy (no cfg / unknown kind): "The Substitution Tribune" wordmark (kept for v1/v2/v4).
+    """
     a = env(t, start, total + 1, fin=0.5, fout=0)
-    text(d, (W / 2, 880), "The Substitution", font("Caslon-Regular", 92), IVORY, a)
-    text(d, (W / 2, 990), "Tribune", font("Caslon-Italic", 92), IVORY, a)
-    d.line([(W / 2 - 70, 1080), (W / 2 + 70, 1080)], fill=col(CHAMP, a), width=2)
-    text(d, (W / 2, 1140), "TRIBUNE.SUBSTITUTION.APP", font("Inter-Medium", 26), SLATE, a, spacing=5)
+    if a <= 0:
+        return
+    cfg = cfg or {}
+    kind = cfg.get("kind", "legacy")
+    if kind == "app":
+        text(d, (W / 2, 820), "Substitution", font("Caslon-Regular", 96), IVORY, a)
+        d.line([(W / 2 - 70, 900), (W / 2 + 70, 900)], fill=col(CHAMP, a), width=2)
+        hook = cfg.get("hook") or cfg.get("line") or "The coaching app for the bench."
+        para(d, W / 2, 1040, hook, font("Caslon-Italic", 52), CHAMP, a, maxw=900)
+        text(d, (W / 2, 1220), "SUBSTITUTION.APP", font("Inter-Medium", 26), SLATE, a, spacing=5)
+    elif kind == "tribune":
+        text(d, (W / 2, 760), "THE SUBSTITUTION TRIBUNE", font("Inter-SemiBold", 30), IVORY, a, spacing=7)
+        d.line([(W / 2 - 60, 806), (W / 2 + 60, 806)], fill=col(CHAMP, a), width=2)
+        headline = cfg.get("headline") or cfg.get("line") or "New in The Substitution Tribune."
+        para(d, W / 2, 980, headline, font("Caslon-Regular", 64), IVORY, a, maxw=900)
+        text(d, (W / 2, 1220), "TRIBUNE.SUBSTITUTION.APP", font("Inter-Medium", 26), SLATE, a, spacing=5)
+    else:
+        text(d, (W / 2, 880), "The Substitution", font("Caslon-Regular", 92), IVORY, a)
+        text(d, (W / 2, 990), "Tribune", font("Caslon-Italic", 92), IVORY, a)
+        d.line([(W / 2 - 70, 1080), (W / 2 + 70, 1080)], fill=col(CHAMP, a), width=2)
+        text(d, (W / 2, 1140), "TRIBUNE.SUBSTITUTION.APP", font("Inter-Medium", 26), SLATE, a, spacing=5)
 
 def render(path, total, draw_fn):
     tmp = path[:-4] + ".part.mp4"
