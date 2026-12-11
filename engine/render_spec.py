@@ -5,7 +5,16 @@ usage: python3 render_spec.py spec.json
 spec = {
   "label": "THE NUMBER",                       # small caps label under the masthead
   "cover": {                                    # first frame = cover (never black)
-     "image": "/path/photo.jpg",                # Commons or Pexels photo
+     "image": "/path/photo.jpg",                # Commons photo — OR omit and use "court" below
+     "court": {                                 # playbook cover: half-court diagram (no photo)
+        "title": "Floppy",
+        "players": {"1": [0.5, 0.72], "2": [0.38, 0.18], "3": [0.62, 0.18],
+                    "4": [0.34, 0.42], "5": [0.66, 0.42]},
+        "ball": "1",
+        "arrows": [{"from": [0.38, 0.18], "to": [0.12, 0.48], "bend": 0.12, "style": "champ"},
+                   {"from": [0.62, 0.18], "to": [0.88, 0.48], "bend": -0.12, "style": "champ"},
+                   {"from": [0.34, 0.42], "to": [0.5, 0.12], "bend": 0.0, "style": "ivory"}]
+     },
      "lines": [["Five games.", "regular"], ["One point each.", "champ"]],
      "kicker": "THE WINNERS WENT TO THE BASKET",
      "credit": "MACKEY ARENA · PHOTO: MATTWLEFT / CC BY-SA 4.0, WIKIMEDIA COMMONS (CROPPED)"
@@ -15,6 +24,7 @@ spec = {
      {"type": "number", "value": "22.6", "unit": "feet", "caption": "AVERAGE DISTANCE", "dur": 3.0},
      {"type": "list", "title": "Last night", "rows": [["NEVADA 57", "56 WASHINGTON ST."]], "dur": 4.0},
      {"type": "bars", "title": "Threes made", "items": [["HAWKS", 19, "19/42"], ["KNICKS", 11, "11/39"]], "dur": 4.0},
+     {"type": "court", "title": "Floppy", "players": {...}, "ball": "1", "arrows": [...], "dur": 5.0},
      {"type": "endcard", "kind": "app", "hook": "The coaching app for the bench.", "dur": 1.5}
   ],
   "endcard": {"kind": "app", "hook": "The coaching app for the bench.", "dur": 1.5},
@@ -59,7 +69,78 @@ def cover_image(path):
     a = (np.asarray(im).astype(np.float32) * (1 - 0.82 * shade) * (1 - top)).clip(0, 255).astype(np.uint8)
     return Image.fromarray(a)
 
-COVER = cover_image(SPEC["cover"]["image"])
+def court_arrow(d, p0, p1, bend, color, a=1.0, dash=False, w=4):
+    """Quadratic bezier arrow on a half-court diagram (playbook look)."""
+    if a <= 0:
+        return
+    (x0, y0), (x1, y1) = p0, p1
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    nx, ny = -(y1 - y0), (x1 - x0)
+    cx, cy = mx + nx * bend, my + ny * bend
+    pts = [((1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t * t * x1,
+            (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t * t * y1) for t in [i / 60 for i in range(61)]]
+    for i in range(len(pts) - 2):
+        if dash and (i // 4) % 2:
+            continue
+        d.line([pts[i], pts[i + 1]], fill=col(color, a), width=w)
+    (ax, ay), (bx, by) = pts[-3], pts[-1]
+    ang = math.atan2(by - ay, bx - ax); L = 18
+    d.polygon([(bx, by),
+               (bx - L * math.cos(ang - 0.42), by - L * math.sin(ang - 0.42)),
+               (bx - L * math.cos(ang + 0.42), by - L * math.sin(ang + 0.42))],
+              fill=col(color, a))
+
+def draw_court_diagram(d, court, top=420, height=720, a=1.0, title_at=None):
+    """Half court, basket at top. Player coords are 0..1 of the court box."""
+    if a <= 0 or not court:
+        return
+    cw = 780
+    left = (W - cw) / 2
+    ch = height
+    line_c = (200, 198, 194)
+    lw = 3
+    P = lambda x, y: (left + x * cw, top + y * ch)
+    d.rectangle([P(0, 0), P(1, 1)], outline=col(line_c, a), width=lw)
+    d.rectangle([P(0.34, 0), P(0.66, 0.42)], outline=col(line_c, a), width=lw)
+    r = 0.16 * cw; fx, fy = P(0.5, 0.42)
+    d.arc([fx - r, fy - r, fx + r, fy + r], 0, 180, fill=col(line_c, a), width=lw)
+    R = 0.47 * cw; bx, by = P(0.5, 0.09)
+    d.arc([bx - R, by - R, bx + R, by + R], 15, 165, fill=col(line_c, a), width=lw)
+    d.line([P(0.03, 0), (bx - R * math.cos(math.radians(15)), by + R * math.sin(math.radians(15)))],
+           fill=col(line_c, a), width=lw)
+    d.line([P(0.97, 0), (bx + R * math.cos(math.radians(15)), by + R * math.sin(math.radians(15)))],
+           fill=col(line_c, a), width=lw)
+    d.ellipse([bx - 14, by - 14, bx + 14, by + 14], outline=col(line_c, a), width=lw)
+    for ar in court.get("arrows") or []:
+        c = CHAMP if ar.get("style", "champ") == "champ" else IVORY
+        court_arrow(d, P(*ar["from"]), P(*ar["to"]), ar.get("bend", 0), c, a,
+                    dash=ar.get("dash", False), w=5)
+    for k, (x, y) in (court.get("players") or {}).items():
+        px, py = P(x, y); rr = 34
+        d.ellipse([px - rr, py - rr, px + rr, py + rr], fill=col(BG, a), outline=col(IVORY, a), width=3)
+        text(d, (px, py + 2), str(k), font("Caslon-Regular", 40), IVORY, a)
+        if court.get("ball") == str(k) or court.get("ball") == k:
+            d.ellipse([px + 22, py - 44, px + 42, py - 24], fill=col(CHAMP, a))
+    title = court.get("title")
+    if title:
+        ty = title_at if title_at is not None else top + ch + 70
+        text(d, (W / 2, ty), title, font("Caslon-Italic", 72), CHAMP, a)
+
+def make_court_cover(cover):
+    """Solid dark cover with a playbook court diagram (no photo)."""
+    from PIL import ImageDraw
+    im = Image.new("RGB", (W, H), BG)
+    d = ImageDraw.Draw(im)
+    draw_court_diagram(d, cover["court"], top=360, height=680, a=1.0, title_at=None)
+    return im
+
+_cover = SPEC["cover"]
+if _cover.get("image"):
+    COVER = cover_image(_cover["image"])
+elif _cover.get("court"):
+    COVER = make_court_cover(_cover)
+else:
+    raise SystemExit("cover needs 'image' or 'court'")
 # If the last scene is an endcard, it IS the trailing card (no second automatic one).
 _raw_scenes = SPEC["scenes"]
 _last = _raw_scenes[-1] if _raw_scenes else None
@@ -137,6 +218,9 @@ def draw(im, d, t, g):
                 d.rectangle([90, y - 20, 90 + w, y + 30], fill=col(c, a))
                 g.d.rectangle([90, y - 20, 90 + w, y + 30], fill=col(c, 0.35 * a)); g.used = True
                 text(d, (90 + w + 30, y + 5), disp, font("Caslon-Regular", 54), IVORY, a, anchor="lm")
+        elif ty == "court":
+            # Playbook half-court diagram (same geometry as cover.court).
+            draw_court_diagram(d, sc, top=380, height=900, a=a, title_at=1360)
         elif ty == "endcard":
             # Handled as the trailing card; kept here so an inline mid-spec endcard still draws.
             endcard(d, t, s0, s1, sc)
