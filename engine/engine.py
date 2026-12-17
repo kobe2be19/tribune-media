@@ -85,15 +85,18 @@ def endcard(d, t, start, total, cfg=None):
     """Dark-theme end card (last ~1.5 s).
 
     cfg kinds:
+      none    — no trailing card (daily social from Dec 17, 2026; no app hook)
       app     — ivory "Substitution", champagne italic hook, small-caps SUBSTITUTION.APP
       tribune — masthead, ivory headline, small-caps TRIBUNE.SUBSTITUTION.APP
     Legacy (no cfg / unknown kind): "The Substitution Tribune" wordmark (kept for v1/v2/v4).
     """
+    cfg = cfg or {}
+    kind = cfg.get("kind", "legacy")
+    if kind == "none":
+        return
     a = env(t, start, total + 1, fin=0.5, fout=0)
     if a <= 0:
         return
-    cfg = cfg or {}
-    kind = cfg.get("kind", "legacy")
     if kind == "app":
         text(d, (W / 2, 820), "Substitution", font("Caslon-Regular", 96), IVORY, a)
         d.line([(W / 2 - 70, 900), (W / 2 + 70, 900)], fill=col(CHAMP, a), width=2)

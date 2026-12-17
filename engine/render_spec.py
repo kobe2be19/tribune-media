@@ -18,13 +18,15 @@ spec = {
      {"type": "endcard", "kind": "app", "hook": "The coaching app for the bench.", "dur": 1.5}
   ],
   "endcard": {"kind": "app", "hook": "The coaching app for the bench.", "dur": 1.5},
-  # endcard kinds: "app" (Substitution + hook + SUBSTITUTION.APP) or "tribune"
-  # (masthead + headline + TRIBUNE.SUBSTITUTION.APP). Prefer a last scene of type
-  # "endcard", or set top-level "endcard". Duration defaults to 1.5 s (was 2.2).
+  # endcard kinds: "app" (Substitution + hook + SUBSTITUTION.APP), "tribune"
+  # (masthead + headline + TRIBUNE.SUBSTITUTION.APP), or "none" (no trailing card;
+  # daily social from Dec 17, 2026). Prefer a last scene of type "endcard", or set
+  # top-level "endcard". Top-level false/null also means none. Duration defaults to
+  # 1.5 s when a card is used (was 2.2); kind "none" adds 0 s.
   "music": {"file": "/path/Fourth Quarter.mp3", "start": 111},
   "out": "/path/out.mp4"
 }
-Total length = 0.8 s cover + scenes + 1.5 s end card.
+Total length = 0.8 s cover + scenes + end card (0 s when kind is "none").
 
 THEME: "dark" = the Tribune look (default again from Dec 5, 2026): black field, ivory Caslon serif,
 champagne accents, slate/gray supporting text, tracked small-caps labels. Write labels, kickers, credits and
@@ -65,9 +67,16 @@ _raw_scenes = SPEC["scenes"]
 _last = _raw_scenes[-1] if _raw_scenes else None
 _inline_end = _last is not None and _last.get("type") == "endcard"
 SCENES = _raw_scenes[:-1] if _inline_end else list(_raw_scenes)
-END_CFG = dict(_last) if _inline_end else dict(SPEC.get("endcard") or {"kind": "app"})
+if _inline_end:
+    END_CFG = dict(_last)
+elif "endcard" in SPEC:
+    _ec = SPEC["endcard"]
+    END_CFG = {"kind": "none"} if _ec is False or _ec is None else dict(_ec)
+else:
+    # Legacy default when neither an inline nor top-level endcard is set.
+    END_CFG = {"kind": "app"}
 END_CFG.setdefault("kind", "app")
-END_DUR = float(END_CFG.get("dur", 1.5))
+END_DUR = 0.0 if END_CFG.get("kind") == "none" else float(END_CFG.get("dur", 1.5))
 starts = []; t0 = INTRO
 for sc in SCENES:
     starts.append(t0); t0 += sc.get("dur", 3.0)
@@ -140,7 +149,8 @@ def draw(im, d, t, g):
         elif ty == "endcard":
             # Handled as the trailing card; kept here so an inline mid-spec endcard still draws.
             endcard(d, t, s0, s1, sc)
-    endcard(d, t, END0, TOTAL, END_CFG)
+    if END_DUR > 0:
+        endcard(d, t, END0, TOTAL, END_CFG)
 
 
 
@@ -256,7 +266,11 @@ if THEME == "white":
 if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[2] == "--preview":
         # contact sheet of key moments for checking before a full render
-        ts = [0.2] + [s0 + 1.2 for s0 in starts] + [END0 + 1.2]
+        ts = [0.2] + [s0 + 1.2 for s0 in starts]
+        if END_DUR > 0:
+            ts.append(END0 + min(1.2, END_DUR * 0.8))
+        elif starts:
+            ts.append(max(starts[-1] + 0.4, TOTAL - 0.3))
         ims = [frame(x, TOTAL, DRAW).resize((270, 480)) for x in ts]
         sheet = Image.new("RGB", (270 * len(ims), 480))
         for i, x in enumerate(ims):
@@ -267,9 +281,11 @@ if __name__ == "__main__":
     render(silent, TOTAL, DRAW)
     m = SPEC.get("music")
     if m:
+        fade_out = min(1.5, max(0.4, TOTAL * 0.15))
+        fade_start = max(0.0, TOTAL - fade_out)
         cmd = ["ffmpeg", "-v", "error", "-y", "-i", silent, "-ss", str(m.get("start", 0)), "-i", m["file"],
                "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-               "-af", f"afade=t=in:st=0:d=0.4,afade=t=out:st={TOTAL - 1.5:.2f}:d=1.5",
+               "-af", f"afade=t=in:st=0:d=0.4,afade=t=out:st={fade_start:.2f}:d={fade_out:.2f}",
                "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out]
     else:
         cmd = ["ffmpeg", "-v", "error", "-y", "-i", silent, "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
