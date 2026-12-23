@@ -94,9 +94,9 @@ def draw(im, d, t, g):
         im.paste(COVER)
         a = 1.0 if t < 0.5 else 1 - (t - 0.5) / 0.3
         c = SPEC["cover"]
-        text(d, (W / 2, 150), "THE SUBSTITUTION TRIBUNE", font("Inter-SemiBold", 30), IVORY, a, spacing=7)
+        text(d, (W / 2, 150), "SUBSTITUTION", font("Inter-SemiBold", 30), IVORY, a, spacing=7)
         d.line([(W / 2 - 60, 196), (W / 2 + 60, 196)], fill=col(CHAMP, a), width=2)
-        text(d, (W / 2, 236), SPEC.get("label", "THE TRIBUNE"), font("Inter-Medium", 24), IVORY, a, spacing=6)
+        text(d, (W / 2, 236), SPEC.get("label", "SUBSTITUTION"), font("Inter-Medium", 24), IVORY, a, spacing=6)
         lines_block(d, c["lines"], 1330, a, size=112)
         if c.get("kicker"):
             text(d, (W / 2, 1540), c["kicker"], font("Inter-SemiBold", 28), IVORY, a, spacing=5)
@@ -106,7 +106,7 @@ def draw(im, d, t, g):
             im.paste(Image.blend(im, Image.new("RGB", (W, H), BG), (t - 0.5) / 0.3))
         return
     if t < END0:
-        chrome(d, SPEC.get("label", "THE TRIBUNE"), t, TOTAL)
+        chrome(d, SPEC.get("label", "SUBSTITUTION"), t, TOTAL)
     for sc, s0 in zip(SCENES, starts):
         s1 = s0 + sc.get("dur", 3.0)
         a = env(t, s0, s1)
