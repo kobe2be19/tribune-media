@@ -16,8 +16,7 @@ spec = {
      {"type": "list", "title": "Last night", "rows": [["NEVADA 57", "56 WASHINGTON ST."]], "dur": 4.0},
      {"type": "bars", "title": "Threes made", "items": [["HAWKS", 19, "19/42"], ["KNICKS", 11, "11/39"]], "dur": 4.0},
      {"type": "point", "dur": 1.4,                # one analytical point with one bar graph
-        "context": {"title": "HOME vs AWAY",       # optional, on the first point: up to 3 [label, value]
-                    "items": [["HALF", "23-26"], ["FINAL", "55-51"]]},
+        "context": "HOME 55 · AWAY 51 · FINAL",    # optional short line, on the first point
         "lines": [["The bench", "regular"], ["got real minutes.", "champ"]],
         "graph": {"title": "BENCH MINUTES", "items": [["HOME", 48, "48"], ["AWAY", 20, "20"]]}},
      {"type": "feature", "dur": 1.6,              # closing: a simplified view of one app feature
@@ -61,6 +60,7 @@ from datetime import datetime, timedelta, timezone
 THEME = SPEC.get("theme", "dark")
 INTRO = 0.2  # 6 frames at 30 fps: long enough to survive re-encoding, short enough to cut straight in
 FIN, FOUT = 0.1, 0.08  # quick fades for the 6 s format
+BAR = 0.15  # bars reach full length quickly so the final numbers hold
 LEAD = 0.05  # the first scene opens this far into its fade-in, so it is visible on the cut
 STYLE = {"regular": ("Caslon-Regular", IVORY), "italic": ("Caslon-Italic", IVORY),
          "champ": ("Caslon-Italic", CHAMP), "gray": ("Caslon-Regular", GRAY)}
@@ -101,8 +101,14 @@ for sc in SCENES:
     if ty == "point":
         if not 2 <= len(sc.get("graph", {}).get("items", [])) <= 3:
             raise SystemExit("point scene needs a graph with 2 or 3 items")
-        if len((sc.get("context") or {}).get("items", [])) > 3:
-            raise SystemExit("point context takes at most 3 items")
+        ctx = sc.get("context")
+        if isinstance(ctx, dict):  # older scoreboard form, folded into one line
+            items = [" ".join(map(str, it)).strip() for it in ctx.get("items", [])]
+            keep = [x for x in items[:-1] if x.upper().startswith("PLAYED")] + items[-1:]
+            ctx = " · ".join(x for x in [ctx.get("title", "").upper(), *keep] if x)
+            sc["context"] = ctx
+        if ctx is not None and (not isinstance(ctx, str) or "\n" in ctx):
+            raise SystemExit("point context must be one short line of text")
     if ty == "feature" and sc.get("feature") not in FEATURES:
         raise SystemExit(f"unknown feature {sc.get('feature')!r}; use a key of FEATURES in features.py")
 scene_total = sum(sc.get("dur", 3.0) for sc in SCENES)
@@ -140,75 +146,77 @@ def fit_lines(d, lines, size):
 
 
 def feature_card(d, g, name, a, p):
-    """A simplified app view for one catalog feature, in a card between y=420 and y=1290."""
-    x0, x1, y0, y1 = 110, 970, 420, 1290
-    d.rounded_rectangle([x0, y0, x1, y1], radius=36, fill=col(CARD, a), outline=col(DIM, a), width=2)
-    L, R = x0 + 50, x1 - 50
-    text(d, (L, y0 + 60), "SUBSTITUTION · ILLUSTRATED VIEW", font("Inter-Medium", 20), SLATE, a, anchor="lm", spacing=4)
-    text(d, (L, y0 + 120), name, fit(d, name, "Caslon-Regular", 58, R - L), IVORY, a, anchor="lm")
+    """A simplified app view for one catalog feature, in a card between y=440 and y=1270."""
+    x0, x1, y0, y1 = 100, 980, 440, 1270
+    d.rounded_rectangle([x0, y0, x1, y1], radius=40, fill=col(CARD, a), outline=col(DIM, a), width=2)
+    L, R = x0 + 60, x1 - 60
+    text(d, (W / 2, y0 + 100), name, fit(d, name, "Caslon-Regular", 68, R - L), IVORY, a)
+    d.line([(W / 2 - 50, y0 + 165), (W / 2 + 50, y0 + 165)], fill=col(CHAMP, a), width=3)
     parts = FEATURES[name]
-    heights = {"chips": 90, "buttons": 100, "big": 220, "line": 240, "court": 330, "play": 330,
-               "code": 150, "note": 60}
-    hs = [len(pt[1]) * 110 if pt[0] in ("rows", "toggles") else heights[pt[0]] for pt in parts]
-    y = y0 + 190 + max(0, (y1 - 40 - (y0 + 190) - sum(hs)) / 2)
+    heights = {"chips": 130, "button": 140, "toggle": 140, "big": 230, "line": 290, "court": 350,
+               "play": 350, "code": 170, "note": 90}
+    hs = [len(pt[1]) * (150 if pt[0] == "bars" else 130) if pt[0] in ("bars", "rows") else heights[pt[0]] for pt in parts]
+    y = y0 + 200 + max(0, (y1 - 50 - (y0 + 200) - sum(hs)) / 2)
     for pt, h in zip(parts, hs):
         kind = pt[0]
-        if kind in ("chips", "buttons"):
+        if kind == "chips":
             labels, on = pt[1], pt[2]
-            gap = 14; w = (R - L - gap * (len(labels) - 1)) / len(labels); bh = 64 if kind == "chips" else 80
+            gap = 16; w = (R - L - gap * (len(labels) - 1)) / len(labels); bh = 100
             for i, lab in enumerate(labels):
                 bx = L + i * (w + gap); sel = i == on
                 d.rounded_rectangle([bx, y, bx + w, y + bh], radius=bh / 2,
-                                    fill=col(CHAMP if sel else CARD, a), outline=col(CHAMP if sel else GRAY, a), width=2)
-                text(d, (bx + w / 2, y + bh / 2), lab, fit(d, lab, "Inter-SemiBold", 24, w - 24, 1),
-                     BG if sel else IVORY, a, spacing=1)
+                                    fill=col(CHAMP if sel else CARD, a), outline=col(CHAMP if sel else GRAY, a), width=3)
+                text(d, (bx + w / 2, y + bh / 2), lab, fit(d, lab, "Inter-SemiBold", 40, w - 30), BG if sel else IVORY, a)
+        elif kind == "button":
+            d.rounded_rectangle([L, y + 10, R, y + 120], radius=55, fill=col(CHAMP, a))
+            text(d, (W / 2, y + 65), pt[1], fit(d, pt[1], "Inter-SemiBold", 44, R - L - 60), BG, a)
+        elif kind == "bars":
+            for i, (lab, frac) in enumerate(pt[1]):
+                ry = y + i * 150 + 30
+                text(d, (L, ry), lab, font("Inter-SemiBold", 42), IVORY, a, anchor="lm")
+                d.rounded_rectangle([L, ry + 44, R, ry + 80], radius=18, fill=col(DIM, a))
+                d.rounded_rectangle([L, ry + 44, L + max(36, (R - L) * frac * p), ry + 80], radius=18,
+                                    fill=col(CHAMP if i == 0 else SLATE, a))
         elif kind == "rows":
-            for i, (lab, frac, tag) in enumerate(pt[1]):
-                ry = y + i * 110 + 40
-                text(d, (L, ry), lab, font("Inter-SemiBold", 26), IVORY, a, anchor="lm", spacing=2)
+            for i, (lab, tag) in enumerate(pt[1]):
+                ry = y + i * 130 + 55
+                text(d, (L, ry), lab, font("Inter-SemiBold", 44), IVORY, a, anchor="lm")
                 if tag:
-                    text(d, (R, ry), tag, font("Inter-Medium", 24), CHAMP if i == 0 else SLATE, a, anchor="rm", spacing=2)
-                if frac is None:
-                    d.line([(L, ry + 40), (R, ry + 40)], fill=col(DIM, a), width=2)
-                else:
-                    d.rounded_rectangle([L, ry + 30, R, ry + 46], radius=8, fill=col(DIM, a))
-                    d.rounded_rectangle([L, ry + 30, L + max(16, (R - L) * frac * p), ry + 46], radius=8,
-                                        fill=col(CHAMP if i == 0 else SLATE, a))
-        elif kind == "toggles":
-            for i, (lab, on) in enumerate(pt[1]):
-                ry = y + i * 110 + 50
-                text(d, (L, ry), lab, font("Inter-SemiBold", 26), IVORY, a, anchor="lm", spacing=2)
-                d.rounded_rectangle([R - 100, ry - 28, R, ry + 28], radius=28, fill=col(CHAMP if on else DIM, a))
-                cx = R - 28 if on else R - 72
-                d.ellipse([cx - 22, ry - 22, cx + 22, ry + 22], fill=col(IVORY, a))
+                    text(d, (R, ry), tag, font("Inter-SemiBold", 44), CHAMP if i == 0 else SLATE, a, anchor="rm")
+                d.line([(L, ry + 55), (R, ry + 55)], fill=col(DIM, a), width=2)
+        elif kind == "toggle":
+            lab, on = pt[1], pt[2]
+            ry = y + 60
+            text(d, (L, ry), lab, font("Inter-SemiBold", 44), IVORY, a, anchor="lm")
+            d.rounded_rectangle([R - 140, ry - 38, R, ry + 38], radius=38, fill=col(CHAMP if on else DIM, a))
+            cx = R - 38 if on else R - 102
+            d.ellipse([cx - 30, ry - 30, cx + 30, ry + 30], fill=col(IVORY, a))
         elif kind == "big":
-            text(d, (W / 2, y + 90), pt[1], font("Caslon-Regular", 130), IVORY, a)
-            if pt[2]:
-                text(d, (W / 2, y + 190), pt[2], font("Inter-Medium", 24), SLATE, a, spacing=3)
+            text(d, (W / 2, y + 110), pt[1], font("Caslon-Regular", 160), IVORY, a)
         elif kind == "line":
             pts = [0, .2, .1, .4, .3, .6, .5, .8]
-            xy = [(L + (R - L) * i / (len(pts) - 1), y + 200 - v * 200) for i, v in enumerate(pts)]
+            xy = [(L + (R - L) * i / (len(pts) - 1), y + 250 - v * 260) for i, v in enumerate(pts)]
             n = max(2, int(len(xy) * p + .5))
-            d.line(xy[:n], fill=col(CHAMP, a), width=6)
+            d.line(xy[:n], fill=col(CHAMP, a), width=8)
         elif kind in ("court", "play"):
             cx, top = W / 2, y + 10
-            d.rectangle([cx - 260, top, cx + 260, top + 300], outline=col(SLATE, a), width=4)
-            d.rectangle([cx - 90, top, cx + 90, top + 170], outline=col(SLATE, a), width=4)
-            d.arc([cx - 220, top - 160, cx + 220, top + 260], 30, 150, fill=col(SLATE, a), width=4)
+            d.rectangle([cx - 280, top, cx + 280, top + 310], outline=col(SLATE, a), width=5)
+            d.rectangle([cx - 95, top, cx + 95, top + 175], outline=col(SLATE, a), width=5)
+            d.arc([cx - 230, top - 160, cx + 230, top + 270], 30, 150, fill=col(SLATE, a), width=5)
             if kind == "court":
-                r = 10 + 14 * p
-                d.ellipse([cx + 150 - r, top + 170 - r, cx + 150 + r, top + 170 + r], outline=col(CHAMP, a), width=5)
+                r = 12 + 16 * p
+                d.ellipse([cx + 160 - r, top + 180 - r, cx + 160 + r, top + 180 + r], outline=col(CHAMP, a), width=7)
             else:
-                for ox, oy in ((-170, 200), (170, 200), (0, 270)):
-                    d.ellipse([cx + ox - 16, top + oy - 16, cx + ox + 16, top + oy + 16], outline=col(IVORY, a), width=4)
-                d.line([(cx - 150, top + 190), (cx - 150 + 110 * p, top + 190 - 90 * p)], fill=col(CHAMP, a), width=5)
+                for ox, oy in ((-180, 210), (180, 210), (0, 280)):
+                    d.ellipse([cx + ox - 18, top + oy - 18, cx + ox + 18, top + oy + 18], outline=col(IVORY, a), width=5)
+                d.line([(cx - 160, top + 200), (cx - 160 + 120 * p, top + 200 - 100 * p)], fill=col(CHAMP, a), width=7)
         elif kind == "code":
             for i in range(4):
-                bx = W / 2 - 250 + i * 130
-                d.rounded_rectangle([bx, y + 10, bx + 110, y + 130], radius=16, outline=col(CHAMP, a), width=3)
-                d.ellipse([bx + 43, y + 58, bx + 67, y + 82], fill=col(IVORY, a))
+                bx = W / 2 - 290 + i * 150
+                d.rounded_rectangle([bx, y + 10, bx + 130, y + 140], radius=18, outline=col(CHAMP, a), width=4)
+                d.ellipse([bx + 51, y + 61, bx + 79, y + 89], fill=col(IVORY, a))
         elif kind == "note":
-            text(d, (W / 2, y + 30), pt[1], fit(d, pt[1], "Inter-Medium", 24, R - L, 3), SLATE, a, spacing=3)
+            text(d, (W / 2, y + 45), pt[1], fit(d, pt[1], "Inter-SemiBold", 42, R - L), SLATE, a)
         y += h
 
 
@@ -262,7 +270,7 @@ def draw(im, d, t, g):
             if sc.get("title"):
                 para(d, W / 2, 500, sc["title"], font("Caslon-Italic", 70), IVORY, a, maxw=880)
             items = sc["items"]; mx = sc.get("max") or max(v for _, v, _ in items)
-            p = ease((t - s0) / 0.3)
+            p = ease((t - s0) / BAR)
             for i, (lab, v, disp) in enumerate(items):
                 y = 720 + i * 190
                 c = CHAMP if i == 0 else SLATE
@@ -274,33 +282,24 @@ def draw(im, d, t, g):
         elif ty == "point":
             ctx = sc.get("context")
             if ctx:
-                text(d, (W / 2, 450), ctx.get("title", ""), font("Caslon-Italic", 60), IVORY, a)
-                citems = ctx.get("items", [])
-                for k, (lab, val) in enumerate(citems):
-                    x = W * (k + 1) / (len(citems) + 1)
-                    text(d, (x, 530), lab, font("Inter-Medium", 24), SLATE, a, spacing=3)
-                    text(d, (x, 585), val, font("Caslon-Regular", 50), IVORY, a)
-                d.line([(90, 650), (990, 650)], fill=col(DIM, a), width=2)
-                hy, gy = 790, 960
-            else:
-                hy, gy = 640, 860
-            lines_block(d, sc["lines"], hy, a, size=fit_lines(d, sc["lines"], 76), rise=rise)
-            gr = sc["graph"]
+                text(d, (W / 2, 470), ctx, fit(d, ctx, "Inter-SemiBold", 34, 900, 2), CHAMP, a, spacing=2)
+            lines_block(d, sc["lines"], 680, a, size=fit_lines(d, sc["lines"], 80), rise=rise)
+            gr = sc["graph"]; gy = 900
             if gr.get("title"):
-                text(d, (90, gy), gr["title"], font("Inter-Medium", 26), SLATE, a, anchor="lm", spacing=4)
+                text(d, (90, gy), gr["title"], font("Inter-Medium", 30), SLATE, a, anchor="lm", spacing=4)
             items = gr["items"]; mx = gr.get("max") or max(v for _, v, _ in items) or 1
-            p = ease((t - s0) / 0.3)
-            step = 170 if len(items) == 2 else 140
+            p = ease((t - s0) / BAR)
+            step = 170
             for i, (lab, v, disp) in enumerate(items):
-                y = gy + 130 + i * step
+                y = gy + 140 + i * step
                 c = CHAMP if i == 0 else SLATE
-                text(d, (90, y - 50), lab, font("Inter-SemiBold", 28), IVORY, a, anchor="lm", spacing=4)
+                text(d, (90, y - 52), lab, font("Inter-SemiBold", 30), IVORY, a, anchor="lm", spacing=4)
                 w = max(2, 700 * (max(v, 0) / mx) * p)
                 d.rectangle([90, y - 20, 90 + w, y + 30], fill=col(c, a))
                 g.d.rectangle([90, y - 20, 90 + w, y + 30], fill=col(c, 0.35 * a)); g.used = True
-                text(d, (90 + w + 28, y + 5), disp, font("Caslon-Regular", 54), IVORY, a, anchor="lm")
+                text(d, (90 + w + 28, y + 5), disp, font("Caslon-Regular", 58), IVORY, a, anchor="lm")
         elif ty == "feature":
-            feature_card(d, g, sc["feature"], a, ease((t - s0) / 0.35))
+            feature_card(d, g, sc["feature"], a, ease((t - s0) / BAR))
             lines_block(d, sc["lines"], 1440, a, size=fit_lines(d, sc["lines"], 68), rise=rise)
         elif ty == "endcard":
             # Handled as the trailing card; kept here so an inline mid-spec endcard still draws.
