@@ -15,10 +15,11 @@ spec = {
      {"type": "number", "value": "22.6", "unit": "feet", "caption": "AVERAGE DISTANCE", "dur": 3.0},
      {"type": "list", "title": "Last night", "rows": [["NEVADA 57", "56 WASHINGTON ST."]], "dur": 4.0},
      {"type": "bars", "title": "Threes made", "items": [["HAWKS", 19, "19/42"], ["KNICKS", 11, "11/39"]], "dur": 4.0},
-     {"type": "point", "dur": 1.4,                # one analytical point with one bar graph
+     {"type": "point", "dur": 1.4,                # one analytical point with one chart
         "context": "HOME 55 · AWAY 51 · FINAL",    # optional short line, on the first point
         "lines": [["The bench", "regular"], ["got real minutes.", "champ"]],
-        "graph": {"title": "BENCH MINUTES", "items": [["HOME", 48, "48"], ["AWAY", 20, "20"]]}},
+        "graph": {"kind": "bars", "anim": "grow",   # kinds and entrances in charts.py
+                  "title": "BENCH MINUTES", "items": [["HOME", 48, "48"], ["AWAY", 20, "20"]]}},
      {"type": "feature", "dur": 1.6,              # closing: a simplified view of one app feature
         "feature": "Rotation plan",                # a key of FEATURES in features.py
         "lines": [["Plan the bench", "regular"], ["before tip-off.", "champ"]]},
@@ -35,7 +36,8 @@ spec = {
 }
 Total length = 0.2 s cover + scenes + end card (0 s when kind is "none").
 Every video is exactly 6 s total. Scene durations are scaled up or down to fit.
-point: up to 2 lines of about 20 characters and a graph of 2 or 3 items [label, value, display].
+point: up to 2 lines of about 20 characters and one chart of items [label, value, display].
+Chart kinds: bars, line, donut, split, timeline, dots, delta. See charts.py.
 feature: the feature name, its simplified view, and up to 2 decision lines of about 22 characters.
 The cover is 6 identical frames from frame 0, then a hard cut into the first scene, which is already
 animating on its first frame. Use Buffer thumbnailOffset 0.
@@ -51,6 +53,7 @@ import sys, json, os, subprocess, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from engine import *
 from features import FEATURES
+import charts
 from PIL import Image, ImageEnhance
 import numpy as np
 
@@ -99,8 +102,7 @@ for sc in SCENES:
     if ty in ("point", "feature") and not 1 <= len(sc.get("lines", [])) <= 2:
         raise SystemExit(f"{ty} scene needs 1 or 2 lines")
     if ty == "point":
-        if not 2 <= len(sc.get("graph", {}).get("items", [])) <= 3:
-            raise SystemExit("point scene needs a graph with 2 or 3 items")
+        charts.validate(sc.get("graph", {}))
         ctx = sc.get("context")
         if isinstance(ctx, dict):  # older scoreboard form, folded into one line
             items = [" ".join(map(str, it)).strip() for it in ctx.get("items", [])]
@@ -277,17 +279,7 @@ def draw(im, d, t, g):
             gr = sc["graph"]; gy = 900
             if gr.get("title"):
                 text(d, (90, gy), gr["title"], font("Inter-Medium", 30), SLATE, a, anchor="lm", spacing=4)
-            items = gr["items"]; mx = gr.get("max") or max(v for _, v, _ in items) or 1
-            p = ease((t - s0) / BAR)
-            step = 170
-            for i, (lab, v, disp) in enumerate(items):
-                y = gy + 140 + i * step
-                c = CHAMP if i == 0 else SLATE
-                text(d, (90, y - 52), lab, font("Inter-SemiBold", 30), IVORY, a, anchor="lm", spacing=4)
-                w = max(2, 700 * (max(v, 0) / mx) * p)
-                d.rectangle([90, y - 20, 90 + w, y + 30], fill=col(c, a))
-                g.d.rectangle([90, y - 20, 90 + w, y + 30], fill=col(c, 0.35 * a)); g.used = True
-                text(d, (90 + w + 28, y + 5), disp, font("Caslon-Regular", 58), IVORY, a, anchor="lm")
+            charts.draw_chart(d, g, gr, gy, a, (t - s0) / charts.ENTER)
         elif ty == "feature":
             feature_view(d, g, sc["feature"], a, ease((t - s0) / BAR))
             lines_block(d, sc["lines"], 1440, a, size=fit_lines(d, sc["lines"], 68), rise=rise)
