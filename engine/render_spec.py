@@ -45,7 +45,7 @@ champagne accents, slate/gray supporting text, tracked small-caps labels. Write 
 list/bar labels in CAPITALS as in the example above; headlines in sentence case.
 Line styles: "regular" = ivory, "italic" = ivory italic, "champ" = champagne italic, "gray" = gray.
 "theme": "white" = the Nike-app direction tried Dec 4-5, 2026 (white page, bold black Inter Tight, sentence
-case everywhere, black pill end card). Kept for reference; not used for Tribune social posts.
+case everywhere). Kept for reference; not used for Tribune social posts.
 """
 import sys, json, os, subprocess, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -129,9 +129,6 @@ def lines_block(d, lines, cy, a, size=96, rise=0.0):
         fn, c = STYLE.get(st, STYLE["regular"])
         para(d, W / 2, cy + (i - (n - 1) / 2) * lh, txt, font(fn, size), c, a, maxw=900, rise=rise)
 
-CARD = (24, 24, 24)
-
-
 def fit(d, s, name, size, maxw, spacing=0):
     while size > 14 and d.textlength(s, font=font(name, size)) + spacing * len(s) > maxw:
         size -= 1
@@ -145,54 +142,49 @@ def fit_lines(d, lines, size):
     return size
 
 
-def feature_card(d, g, name, a, p):
-    """A simplified app view for one catalog feature, in a card between y=440 and y=1270."""
-    x0, x1, y0, y1 = 100, 980, 440, 1270
-    d.rounded_rectangle([x0, y0, x1, y1], radius=40, fill=col(CARD, a), outline=col(DIM, a), width=2)
-    L, R = x0 + 60, x1 - 60
-    text(d, (W / 2, y0 + 100), name, fit(d, name, "Caslon-Regular", 68, R - L), IVORY, a)
-    d.line([(W / 2 - 50, y0 + 165), (W / 2 + 50, y0 + 165)], fill=col(CHAMP, a), width=3)
+def feature_view(d, g, name, a, p):
+    """A simplified, unframed view of one catalog feature, floating between y=480 and y=1280."""
+    L, R = 90, 990
+    text(d, (W / 2, 540), name, fit(d, name, "Caslon-Regular", 76, R - L), IVORY, a)
     parts = FEATURES[name]
-    heights = {"chips": 130, "button": 140, "toggle": 140, "big": 230, "line": 290, "court": 350,
-               "play": 350, "code": 170, "note": 90}
-    hs = [len(pt[1]) * (150 if pt[0] == "bars" else 130) if pt[0] in ("bars", "rows") else heights[pt[0]] for pt in parts]
-    y = y0 + 200 + max(0, (y1 - 50 - (y0 + 200) - sum(hs)) / 2)
+    heights = {"chips": 110, "button": 120, "toggle": 130, "big": 230, "line": 290, "court": 350,
+               "play": 350, "code": 150, "note": 90}
+    hs = [len(pt[1]) * (160 if pt[0] == "bars" else 120) if pt[0] in ("bars", "rows") else heights[pt[0]] for pt in parts]
+    y = 650 + max(0, (1280 - 650 - sum(hs)) / 2)
+    lab_f = font("Inter-SemiBold", 44)
     for pt, h in zip(parts, hs):
         kind = pt[0]
         if kind == "chips":
             labels, on = pt[1], pt[2]
-            gap = 16; w = (R - L - gap * (len(labels) - 1)) / len(labels); bh = 100
+            w = (R - L) / len(labels)
             for i, lab in enumerate(labels):
-                bx = L + i * (w + gap); sel = i == on
-                d.rounded_rectangle([bx, y, bx + w, y + bh], radius=bh / 2,
-                                    fill=col(CHAMP if sel else CARD, a), outline=col(CHAMP if sel else GRAY, a), width=3)
-                text(d, (bx + w / 2, y + bh / 2), lab, fit(d, lab, "Inter-SemiBold", 40, w - 30), BG if sel else IVORY, a)
+                text(d, (L + w * (i + .5), y + 50), lab, fit(d, lab, "Inter-SemiBold", 44, w - 40),
+                     CHAMP if i == on else GRAY, a)
         elif kind == "button":
-            d.rounded_rectangle([L, y + 10, R, y + 120], radius=55, fill=col(CHAMP, a))
-            text(d, (W / 2, y + 65), pt[1], fit(d, pt[1], "Inter-SemiBold", 44, R - L - 60), BG, a)
+            text(d, (W / 2, y + 60), pt[1], fit(d, pt[1], "Inter-SemiBold", 48, R - L), CHAMP, a)
         elif kind == "bars":
             for i, (lab, frac) in enumerate(pt[1]):
-                ry = y + i * 150 + 30
-                text(d, (L, ry), lab, font("Inter-SemiBold", 42), IVORY, a, anchor="lm")
-                d.rounded_rectangle([L, ry + 44, R, ry + 80], radius=18, fill=col(DIM, a))
-                d.rounded_rectangle([L, ry + 44, L + max(36, (R - L) * frac * p), ry + 80], radius=18,
-                                    fill=col(CHAMP if i == 0 else SLATE, a))
+                ry = y + i * 160 + 30
+                c = CHAMP if i == 0 else SLATE
+                text(d, (L, ry), lab, font("Inter-SemiBold", 40), IVORY, a, anchor="lm")
+                bw = max(2, (R - L) * frac * p)
+                d.rectangle([L, ry + 44, L + bw, ry + 84], fill=col(c, a))
+                g.d.rectangle([L, ry + 44, L + bw, ry + 84], fill=col(c, 0.35 * a)); g.used = True
         elif kind == "rows":
             for i, (lab, tag) in enumerate(pt[1]):
-                ry = y + i * 130 + 55
-                text(d, (L, ry), lab, font("Inter-SemiBold", 44), IVORY, a, anchor="lm")
+                ry = y + i * 120 + 50
                 if tag:
-                    text(d, (R, ry), tag, font("Inter-SemiBold", 44), CHAMP if i == 0 else SLATE, a, anchor="rm")
-                d.line([(L, ry + 55), (R, ry + 55)], fill=col(DIM, a), width=2)
+                    text(d, (L, ry), lab, lab_f, IVORY, a, anchor="lm")
+                    text(d, (R, ry), tag, lab_f, CHAMP if i == 0 else SLATE, a, anchor="rm")
+                else:
+                    text(d, (W / 2, ry), lab, lab_f, IVORY, a)
         elif kind == "toggle":
             lab, on = pt[1], pt[2]
             ry = y + 60
-            text(d, (L, ry), lab, font("Inter-SemiBold", 44), IVORY, a, anchor="lm")
-            d.rounded_rectangle([R - 140, ry - 38, R, ry + 38], radius=38, fill=col(CHAMP if on else DIM, a))
-            cx = R - 38 if on else R - 102
-            d.ellipse([cx - 30, ry - 30, cx + 30, ry + 30], fill=col(IVORY, a))
+            text(d, (L, ry), lab, lab_f, IVORY, a, anchor="lm")
+            text(d, (R, ry), "ON" if on else "OFF", lab_f, CHAMP if on else GRAY, a, anchor="rm")
         elif kind == "big":
-            text(d, (W / 2, y + 110), pt[1], font("Caslon-Regular", 160), IVORY, a)
+            text(d, (W / 2, y + 110), pt[1], font("Caslon-Regular", 170), IVORY, a)
         elif kind == "line":
             pts = [0, .2, .1, .4, .3, .6, .5, .8]
             xy = [(L + (R - L) * i / (len(pts) - 1), y + 250 - v * 260) for i, v in enumerate(pts)]
@@ -200,21 +192,19 @@ def feature_card(d, g, name, a, p):
             d.line(xy[:n], fill=col(CHAMP, a), width=8)
         elif kind in ("court", "play"):
             cx, top = W / 2, y + 10
-            d.rectangle([cx - 280, top, cx + 280, top + 310], outline=col(SLATE, a), width=5)
-            d.rectangle([cx - 95, top, cx + 95, top + 175], outline=col(SLATE, a), width=5)
-            d.arc([cx - 230, top - 160, cx + 230, top + 270], 30, 150, fill=col(SLATE, a), width=5)
+            d.arc([cx - 260, top - 200, cx + 260, top + 270], 20, 160, fill=col(SLATE, a), width=5)
+            d.arc([cx - 90, top - 40, cx + 90, top + 140], 0, 180, fill=col(SLATE, a), width=5)
             if kind == "court":
-                r = 12 + 16 * p
-                d.ellipse([cx + 160 - r, top + 180 - r, cx + 160 + r, top + 180 + r], outline=col(CHAMP, a), width=7)
+                r = 10 + 14 * p
+                d.ellipse([cx + 180 - r, top + 150 - r, cx + 180 + r, top + 150 + r], fill=col(CHAMP, a))
             else:
-                for ox, oy in ((-180, 210), (180, 210), (0, 280)):
-                    d.ellipse([cx + ox - 18, top + oy - 18, cx + ox + 18, top + oy + 18], outline=col(IVORY, a), width=5)
-                d.line([(cx - 160, top + 200), (cx - 160 + 120 * p, top + 200 - 100 * p)], fill=col(CHAMP, a), width=7)
+                for ox, oy in ((-200, 190), (200, 190), (0, 310)):
+                    d.ellipse([cx + ox - 16, top + oy - 16, cx + ox + 16, top + oy + 16], fill=col(IVORY, a))
+                d.line([(cx - 180, top + 175), (cx - 180 + 130 * p, top + 175 - 90 * p)], fill=col(CHAMP, a), width=7)
         elif kind == "code":
             for i in range(4):
-                bx = W / 2 - 290 + i * 150
-                d.rounded_rectangle([bx, y + 10, bx + 130, y + 140], radius=18, outline=col(CHAMP, a), width=4)
-                d.ellipse([bx + 51, y + 61, bx + 79, y + 89], fill=col(IVORY, a))
+                bx = W / 2 - 210 + i * 140
+                d.ellipse([bx - 20, y + 55, bx + 20, y + 95], fill=col(IVORY, a))
         elif kind == "note":
             text(d, (W / 2, y + 45), pt[1], fit(d, pt[1], "Inter-SemiBold", 42, R - L), SLATE, a)
         y += h
@@ -299,7 +289,7 @@ def draw(im, d, t, g):
                 g.d.rectangle([90, y - 20, 90 + w, y + 30], fill=col(c, 0.35 * a)); g.used = True
                 text(d, (90 + w + 28, y + 5), disp, font("Caslon-Regular", 58), IVORY, a, anchor="lm")
         elif ty == "feature":
-            feature_card(d, g, sc["feature"], a, ease((t - s0) / BAR))
+            feature_view(d, g, sc["feature"], a, ease((t - s0) / BAR))
             lines_block(d, sc["lines"], 1440, a, size=fit_lines(d, sc["lines"], 68), rise=rise)
         elif ty == "endcard":
             # Handled as the trailing card; kept here so an inline mid-spec endcard still draws.
@@ -342,12 +332,6 @@ def wchrome(d, t, total, color=INK, a=None):
     a = ease(t / 0.6) if a is None else a
     ltext(d, LX, 170, "The Substitution Tribune", font("Caslon-Regular", 40), color, a)
     ltext(d, W - LX, 170, wlabel(), font("InterTight-SemiBold", 30), color, a, anchor="rs")
-    d.line([(LX, 205), (W - LX, 205)], fill=col(color, a), width=2)
-
-def wpill(d, cx, cy, s, f, a, fill=INK, fg=WHITE):
-    tw = d.textlength(s, font=f); h = f.size * 2.2; w = tw + f.size * 2.4
-    d.rounded_rectangle([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], radius=h / 2, fill=col(fill, a))
-    text(d, (cx, cy), s, f, fg, a)
 
 def draw_white(im, d, t, g):
     if t < INTRO:
@@ -387,10 +371,8 @@ def draw_white(im, d, t, g):
             for i, (l, r) in enumerate(rows):
                 u = ease((t - s0 - 0.2 - i * 0.15) / 0.5) * a
                 y = top + i * 130
-                d.line([(LX, y), (W - LX, y)], fill=col(INK, u), width=2)
                 ltext(d, LX, y + 82, l, font("InterTight-Bold", 44), INK, u)
                 ltext(d, W - LX, y + 82, r, font("InterTight-Medium", 40), INK, u, anchor="rs")
-            d.line([(LX, top + len(rows) * 130), (W - LX, top + len(rows) * 130)], fill=col(INK, a), width=2)
         elif ty == "bars":
             if sc.get("title"):
                 wblock(d, [[sc["title"], "regular"]], 520, a, size=84)
@@ -400,17 +382,14 @@ def draw_white(im, d, t, g):
                 y = 760 + i * 230
                 ltext(d, LX, y - 40, lab, font("InterTight-SemiBold", 38), INK, a)
                 w = max(4, 640 * (v / mx) * p)
-                if i == 0:
-                    d.rectangle([LX, y, LX + w, y + 70], fill=col(INK, a))
-                else:
-                    d.rectangle([LX, y, LX + w, y + 70], outline=col(INK, a), width=4)
+                d.rectangle([LX, y, LX + w, y + 70], fill=col(INK if i == 0 else GRAY, a))
                 ltext(d, LX + w + 30, y + 64, disp, font("InterTight-Bold", 80), INK, a)
     # end card
     a = env(t, END0, TOTAL + 1, fin=0.5, fout=0)
     if a > 0:
         text(d, (W / 2, 860), "The Substitution", font("Caslon-Regular", 96), INK, a)
         text(d, (W / 2, 970), "Tribune", font("Caslon-Italic", 96), INK, a)
-        wpill(d, W / 2, 1130, "tribune.substitution.app", font("InterTight-SemiBold", 34), a)
+        text(d, (W / 2, 1130), "tribune.substitution.app", font("InterTight-SemiBold", 34), INK, a)
 
 if THEME == "white" and any(sc.get("type") in ("point", "feature") for sc in SCENES):
     raise SystemExit("point and feature scenes need the dark theme")

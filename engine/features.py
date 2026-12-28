@@ -2,19 +2,19 @@
 
 Keys match the log names in tribune-ops/reference/shipped-features.md. Each view only shows what
 substitution.app describes for that feature. Keep each view to a few large parts so it reads
-at a glance. Bars are schematic and carry no game numbers.
+at a glance. Bars are schematic and carry no game numbers. Every part is drawn unframed.
 
 Parts:
-  ("chips", [labels], active_index)   at most 2
+  ("chips", [labels], active_index)   at most 2 plain options; the active one is highlighted
   ("bars", [(label, fraction)])       at most 2
   ("rows", [(label, tag)])            at most 2
-  ("button", label)
-  ("toggle", label, on)
+  ("button", label)                   an action word
+  ("toggle", label, on)               shown as ON or OFF
   ("big", text)
   ("line",)                           schematic lead line
-  ("court",)                          empty half court with one tap point
+  ("court",)                          open court arcs with one tap point
   ("play",)                           schematic play diagram
-  ("code",)                           four-digit code boxes
+  ("code",)                           four code dots
   ("note", text)
 """
 
