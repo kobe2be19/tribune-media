@@ -15,9 +15,14 @@ spec = {
      {"type": "number", "value": "22.6", "unit": "feet", "caption": "AVERAGE DISTANCE", "dur": 3.0},
      {"type": "list", "title": "Last night", "rows": [["NEVADA 57", "56 WASHINGTON ST."]], "dur": 4.0},
      {"type": "bars", "title": "Threes made", "items": [["HAWKS", 19, "19/42"], ["KNICKS", 11, "11/39"]], "dur": 4.0},
-     {"type": "graphs", "dur": 3.6, "graphs": [   # two compact bar graphs on one screen
+     {"type": "graphs", "dur": 2.9,               # two compact bar graphs on one screen
+        "context": {"title": "HOME vs AWAY",       # optional header: up to 3 [label, value]
+                    "items": [["HALF", "23-26"], ["FINAL", "55-51"]]},
+        "graphs": [
         {"title": "Bench minutes", "items": [["HOME", 48, "48"], ["AWAY", 20, "20"]]},
-        {"title": "Bench points", "items": [["HOME", 18, "18"], ["AWAY", 6, "6"]]}]},
+        {"title": "Bench points", "items": [["HOME", 18, "18"], ["AWAY", 6, "6"]]}],
+        "decision": {"lines": [["Trust the bench", "regular"], ["after halftime.", "champ"]],
+                     "feature": "ROTATION PLAN"}},  # optional footer: up to 2 lines
      {"type": "endcard", "kind": "app", "hook": "The coaching app for the bench.", "dur": 1.5}
   ],
   "endcard": {"kind": "app", "hook": "The coaching app for the bench.", "dur": 1.5},
@@ -30,9 +35,10 @@ spec = {
   "out": "/path/out.mp4"
 }
 Total length = 0.2 s cover + scenes + end card (0 s when kind is "none").
-Hard cap: 12 s total. A longer spec has its scene durations scaled down to fit.
-graphs: exactly two graphs, each with 2 or 3 items [label, value, display]. Keep titles under about
-26 characters, labels under about 22, and display values under about 8.
+Hard cap: 6 s total. A longer spec has its scene durations scaled down to fit.
+graphs: exactly two graphs, each with 2 or 3 items [label, value, display]. Use either context or
+decision on a screen, not both; with either one, each graph has exactly 2 items. Keep titles under about 22 characters, labels under about 16,
+display values under about 6, and decision lines under about 22.
 The cover is 6 identical frames from frame 0, then a hard cut into the first scene, which is already
 animating on its first frame. Use Buffer thumbnailOffset 0.
 
@@ -54,8 +60,8 @@ from datetime import datetime, timedelta, timezone
 # Dark (Tribune) theme is the default again from Dec 5, 2026. The white theme (Dec 4-5) is opt-in only.
 THEME = SPEC.get("theme", "dark")
 INTRO = 0.2  # 6 frames at 30 fps: long enough to survive re-encoding, short enough to cut straight in
-FIN, FOUT = 0.2, 0.15  # quick fades for the 12 s format
-LEAD = 0.1   # the first scene opens this far into its fade-in, so it is visible on the cut
+FIN, FOUT = 0.1, 0.08  # quick fades for the 6 s format
+LEAD = 0.05  # the first scene opens this far into its fade-in, so it is visible on the cut
 STYLE = {"regular": ("Caslon-Regular", IVORY), "italic": ("Caslon-Italic", IVORY),
          "champ": ("Caslon-Italic", CHAMP), "gray": ("Caslon-Regular", GRAY)}
 
@@ -87,12 +93,20 @@ else:
     END_CFG = {"kind": "app"}
 END_CFG.setdefault("kind", "app")
 END_DUR = 0.0 if END_CFG.get("kind") == "none" else float(END_CFG.get("dur", 1.5))
-MAX_TOTAL = 12.0
+MAX_TOTAL = 6.0
 for sc in SCENES:
     if sc.get("type") == "graphs":
         gs = sc.get("graphs", [])
         if len(gs) != 2 or any(not 2 <= len(g.get("items", [])) <= 3 for g in gs):
             raise SystemExit("graphs scene needs exactly 2 graphs with 2 or 3 items each")
+        if sc.get("context") and sc.get("decision"):
+            raise SystemExit("graphs scene takes context or decision, not both")
+        if (sc.get("context") or sc.get("decision")) and any(len(g["items"]) != 2 for g in gs):
+            raise SystemExit("graphs with context or decision take exactly 2 items each")
+        if len((sc.get("context") or {}).get("items", [])) > 3:
+            raise SystemExit("graphs context takes at most 3 items")
+        if len((sc.get("decision") or {}).get("lines", [])) > 2:
+            raise SystemExit("graphs decision takes at most 2 lines")
 scene_total = sum(sc.get("dur", 3.0) for sc in SCENES)
 room = MAX_TOTAL - INTRO - END_DUR
 if scene_total > room + 1e-6:
@@ -136,7 +150,7 @@ def draw(im, d, t, g):
         if a <= 0:
             continue
         s0 -= lead
-        rise = (1 - ease((t - s0) / 0.35)) * 30
+        rise = (1 - ease((t - s0) / 0.2)) * 30
         ty = sc["type"]
         if ty == "statement":
             lines_block(d, sc["lines"], 860, a, size=sc.get("size", 90), rise=rise)
@@ -152,7 +166,7 @@ def draw(im, d, t, g):
                 para(d, W / 2, 470, sc["title"], font("Caslon-Italic", 70), IVORY, a, maxw=880)
             rows = sc["rows"]; top = 640
             for i, (l, r) in enumerate(rows):
-                u = ease((t - s0 - i * 0.08) / 0.3) * a
+                u = ease((t - s0 - i * 0.04) / 0.15) * a
                 y = top + i * 96
                 text(d, (W / 2 - 30, y), l, font("Inter-SemiBold", 36), IVORY, u, anchor="rm", spacing=2)
                 text(d, (W / 2, y), "·", font("Inter-Medium", 36), SLATE, u)
@@ -161,7 +175,7 @@ def draw(im, d, t, g):
             if sc.get("title"):
                 para(d, W / 2, 500, sc["title"], font("Caslon-Italic", 70), IVORY, a, maxw=880)
             items = sc["items"]; mx = sc.get("max") or max(v for _, v, _ in items)
-            p = ease((t - s0) / 0.6)
+            p = ease((t - s0) / 0.3)
             for i, (lab, v, disp) in enumerate(items):
                 y = 720 + i * 190
                 c = CHAMP if i == 0 else SLATE
@@ -171,24 +185,45 @@ def draw(im, d, t, g):
                 g.d.rectangle([90, y - 20, 90 + w, y + 30], fill=col(c, 0.35 * a)); g.used = True
                 text(d, (90 + w + 30, y + 5), disp, font("Caslon-Regular", 54), IVORY, a, anchor="lm")
         elif ty == "graphs":
+            ctx, dec = sc.get("context"), sc.get("decision")
+            if ctx:
+                text(d, (W / 2, 440), ctx.get("title", ""), font("Caslon-Italic", 62), IVORY, a)
+                citems = ctx.get("items", [])
+                for k, (lab, val) in enumerate(citems):
+                    x = W * (k + 1) / (len(citems) + 1)
+                    text(d, (x, 520), lab, font("Inter-Medium", 24), SLATE, a, spacing=3)
+                    text(d, (x, 575), val, font("Caslon-Regular", 50), IVORY, a)
+                d.line([(90, 640), (990, 640)], fill=col(DIM, a), width=2)
+                first, gap, step2, step3, off = 710, 450, 125, 125, 130
+            elif dec:
+                first, gap, step2, step3, off = 450, 450, 125, 125, 130
+            else:
+                first, gap, step2, step3, off = 450, 580, 150, 118, 150
             for j, gr in enumerate(sc["graphs"]):
-                top = 450 + j * 580
-                g0 = s0 + j * 0.25
-                ga = a * ease((t - g0) / 0.25)
+                top = first + j * gap
+                g0 = s0 + j * 0.1
+                ga = a * ease((t - g0) / 0.12)
                 if gr.get("title"):
-                    text(d, (90, top), gr["title"], font("Caslon-Italic", 58), IVORY, ga, anchor="lm")
+                    text(d, (90, top), gr["title"], font("Caslon-Italic", 56), IVORY, ga, anchor="lm")
                 items = gr["items"]; mx = gr.get("max") or max(v for _, v, _ in items) or 1
-                p = ease((t - g0) / 0.6)
-                step = 150 if len(items) == 2 else 118
+                p = ease((t - g0) / 0.3)
+                step = step2 if len(items) == 2 else step3
                 for i, (lab, v, disp) in enumerate(items):
-                    y = top + 150 + i * step
+                    y = top + off + i * step
                     c = CHAMP if i == 0 else SLATE
-                    text(d, (90, y - 48), lab, font("Inter-SemiBold", 28), IVORY, ga, anchor="lm", spacing=3)
+                    text(d, (90, y - 42), lab, font("Inter-SemiBold", 28), IVORY, ga, anchor="lm", spacing=3)
                     w = max(2, 680 * (max(v, 0) / mx) * p)
-                    d.rectangle([90, y - 20, 90 + w, y + 26], fill=col(c, ga))
-                    g.d.rectangle([90, y - 20, 90 + w, y + 26], fill=col(c, 0.35 * ga)); g.used = True
-                    text(d, (90 + w + 26, y + 3), disp, font("Caslon-Regular", 52), IVORY, ga, anchor="lm")
-            d.line([(90, 960), (990, 960)], fill=col(DIM, a), width=2)
+                    d.rectangle([90, y - 16, 90 + w, y + 24], fill=col(c, ga))
+                    g.d.rectangle([90, y - 16, 90 + w, y + 24], fill=col(c, 0.35 * ga)); g.used = True
+                    text(d, (90 + w + 26, y + 4), disp, font("Caslon-Regular", 50), IVORY, ga, anchor="lm")
+            sep = first + gap - 70
+            d.line([(90, sep), (990, sep)], fill=col(DIM, a), width=2)
+            if dec:
+                da = a * ease((t - s0 - 0.2) / 0.15)
+                d.line([(90, 1290), (990, 1290)], fill=col(CHAMP, da), width=2)
+                lines_block(d, dec.get("lines", []), 1410, da, size=64)
+                if dec.get("feature"):
+                    text(d, (W / 2, 1550), dec["feature"], font("Inter-SemiBold", 26), SLATE, da, spacing=4)
         elif ty == "endcard":
             # Handled as the trailing card; kept here so an inline mid-spec endcard still draws.
             endcard(d, t, s0, s1, sc)
