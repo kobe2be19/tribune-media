@@ -15,6 +15,9 @@ spec = {
      {"type": "number", "value": "22.6", "unit": "feet", "caption": "AVERAGE DISTANCE", "dur": 3.0},
      {"type": "list", "title": "Last night", "rows": [["NEVADA 57", "56 WASHINGTON ST."]], "dur": 4.0},
      {"type": "bars", "title": "Threes made", "items": [["HAWKS", 19, "19/42"], ["KNICKS", 11, "11/39"]], "dur": 4.0},
+     {"type": "graphs", "dur": 3.6, "graphs": [   # two compact bar graphs on one screen
+        {"title": "Bench minutes", "items": [["HOME", 48, "48"], ["AWAY", 20, "20"]]},
+        {"title": "Bench points", "items": [["HOME", 18, "18"], ["AWAY", 6, "6"]]}]},
      {"type": "endcard", "kind": "app", "hook": "The coaching app for the bench.", "dur": 1.5}
   ],
   "endcard": {"kind": "app", "hook": "The coaching app for the bench.", "dur": 1.5},
@@ -27,6 +30,9 @@ spec = {
   "out": "/path/out.mp4"
 }
 Total length = 0.2 s cover + scenes + end card (0 s when kind is "none").
+Hard cap: 12 s total. A longer spec has its scene durations scaled down to fit.
+graphs: exactly two graphs, each with 2 or 3 items [label, value, display]. Keep titles under about
+26 characters, labels under about 22, and display values under about 8.
 The cover is 6 identical frames from frame 0, then a hard cut into the first scene, which is already
 animating on its first frame. Use Buffer thumbnailOffset 0.
 
@@ -48,7 +54,8 @@ from datetime import datetime, timedelta, timezone
 # Dark (Tribune) theme is the default again from Dec 5, 2026. The white theme (Dec 4-5) is opt-in only.
 THEME = SPEC.get("theme", "dark")
 INTRO = 0.2  # 6 frames at 30 fps: long enough to survive re-encoding, short enough to cut straight in
-LEAD = 0.2   # the first scene opens this far into its fade-in, so it is visible on the cut
+FIN, FOUT = 0.2, 0.15  # quick fades for the 12 s format
+LEAD = 0.1   # the first scene opens this far into its fade-in, so it is visible on the cut
 STYLE = {"regular": ("Caslon-Regular", IVORY), "italic": ("Caslon-Italic", IVORY),
          "champ": ("Caslon-Italic", CHAMP), "gray": ("Caslon-Regular", GRAY)}
 
@@ -80,11 +87,23 @@ else:
     END_CFG = {"kind": "app"}
 END_CFG.setdefault("kind", "app")
 END_DUR = 0.0 if END_CFG.get("kind") == "none" else float(END_CFG.get("dur", 1.5))
+MAX_TOTAL = 12.0
+for sc in SCENES:
+    if sc.get("type") == "graphs":
+        gs = sc.get("graphs", [])
+        if len(gs) != 2 or any(not 2 <= len(g.get("items", [])) <= 3 for g in gs):
+            raise SystemExit("graphs scene needs exactly 2 graphs with 2 or 3 items each")
+scene_total = sum(sc.get("dur", 3.0) for sc in SCENES)
+room = MAX_TOTAL - INTRO - END_DUR
+if scene_total > room + 1e-6:
+    k = room / scene_total
+    print(f"capped at {MAX_TOTAL:g} s: scene durations scaled by {k:.3f}", file=sys.stderr)
+    SCENES = [dict(sc, dur=sc.get("dur", 3.0) * k) for sc in SCENES]
 starts = []; t0 = INTRO
 for sc in SCENES:
     starts.append(t0); t0 += sc.get("dur", 3.0)
 END0 = t0
-TOTAL = END0 + END_DUR
+TOTAL = min(END0 + END_DUR, MAX_TOTAL)
 
 def lines_block(d, lines, cy, a, size=96, rise=0.0):
     n = len(lines); lh = size * 1.25
@@ -113,11 +132,11 @@ def draw(im, d, t, g):
         if t < s0:
             continue
         lead = LEAD if i_sc == 0 else 0.0
-        a = env(t + lead, s0, s1 + lead) if t + lead < s0 + 0.45 else env(t, s0, s1)
+        a = env(t + lead, s0, s1 + lead, FIN, FOUT) if t + lead < s0 + FIN else env(t, s0, s1, FIN, FOUT)
         if a <= 0:
             continue
         s0 -= lead
-        rise = (1 - ease((t - s0) / 0.6)) * 30
+        rise = (1 - ease((t - s0) / 0.35)) * 30
         ty = sc["type"]
         if ty == "statement":
             lines_block(d, sc["lines"], 860, a, size=sc.get("size", 90), rise=rise)
@@ -133,7 +152,7 @@ def draw(im, d, t, g):
                 para(d, W / 2, 470, sc["title"], font("Caslon-Italic", 70), IVORY, a, maxw=880)
             rows = sc["rows"]; top = 640
             for i, (l, r) in enumerate(rows):
-                u = ease((t - s0 - (0.0 if lead else 0.2) - i * 0.15) / 0.5) * a
+                u = ease((t - s0 - i * 0.08) / 0.3) * a
                 y = top + i * 96
                 text(d, (W / 2 - 30, y), l, font("Inter-SemiBold", 36), IVORY, u, anchor="rm", spacing=2)
                 text(d, (W / 2, y), "·", font("Inter-Medium", 36), SLATE, u)
@@ -142,7 +161,7 @@ def draw(im, d, t, g):
             if sc.get("title"):
                 para(d, W / 2, 500, sc["title"], font("Caslon-Italic", 70), IVORY, a, maxw=880)
             items = sc["items"]; mx = sc.get("max") or max(v for _, v, _ in items)
-            p = ease((t - s0 - (0.0 if lead else 0.3)) / 1.2)
+            p = ease((t - s0) / 0.6)
             for i, (lab, v, disp) in enumerate(items):
                 y = 720 + i * 190
                 c = CHAMP if i == 0 else SLATE
@@ -151,6 +170,25 @@ def draw(im, d, t, g):
                 d.rectangle([90, y - 20, 90 + w, y + 30], fill=col(c, a))
                 g.d.rectangle([90, y - 20, 90 + w, y + 30], fill=col(c, 0.35 * a)); g.used = True
                 text(d, (90 + w + 30, y + 5), disp, font("Caslon-Regular", 54), IVORY, a, anchor="lm")
+        elif ty == "graphs":
+            for j, gr in enumerate(sc["graphs"]):
+                top = 450 + j * 580
+                g0 = s0 + j * 0.25
+                ga = a * ease((t - g0) / 0.25)
+                if gr.get("title"):
+                    text(d, (90, top), gr["title"], font("Caslon-Italic", 58), IVORY, ga, anchor="lm")
+                items = gr["items"]; mx = gr.get("max") or max(v for _, v, _ in items) or 1
+                p = ease((t - g0) / 0.6)
+                step = 150 if len(items) == 2 else 118
+                for i, (lab, v, disp) in enumerate(items):
+                    y = top + 150 + i * step
+                    c = CHAMP if i == 0 else SLATE
+                    text(d, (90, y - 48), lab, font("Inter-SemiBold", 28), IVORY, ga, anchor="lm", spacing=3)
+                    w = max(2, 680 * (max(v, 0) / mx) * p)
+                    d.rectangle([90, y - 20, 90 + w, y + 26], fill=col(c, ga))
+                    g.d.rectangle([90, y - 20, 90 + w, y + 26], fill=col(c, 0.35 * ga)); g.used = True
+                    text(d, (90 + w + 26, y + 3), disp, font("Caslon-Regular", 52), IVORY, ga, anchor="lm")
+            d.line([(90, 960), (990, 960)], fill=col(DIM, a), width=2)
         elif ty == "endcard":
             # Handled as the trailing card; kept here so an inline mid-spec endcard still draws.
             endcard(d, t, s0, s1, sc)
@@ -262,6 +300,8 @@ def draw_white(im, d, t, g):
         text(d, (W / 2, 970), "Tribune", font("Caslon-Italic", 96), INK, a)
         wpill(d, W / 2, 1130, "tribune.substitution.app", font("InterTight-SemiBold", 34), a)
 
+if THEME == "white" and any(sc.get("type") == "graphs" for sc in SCENES):
+    raise SystemExit("graphs scenes need the dark theme")
 DRAW = draw_white if THEME == "white" else draw
 if THEME == "white":
     CFG["bg"] = WHITE; CFG["post"] = False
