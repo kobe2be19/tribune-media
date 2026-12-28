@@ -73,8 +73,8 @@ def para(d, cx, cy, s, f, c, a=1.0, maxw=880, lh=1.22, rise=0.0):
     for i, ln in enumerate(lines):
         text(d, (cx, y0 + i * step), ln, f, c, a)
 
-def chrome(d, label, t, total):
-    a = ease(t / 0.6)
+def chrome(d, label, t, total, fade=True):
+    a = ease(t / 0.6) if fade else 1.0
     text(d, (W / 2, 150), "SUBSTITUTION", font("Inter-SemiBold", 30), IVORY, a, spacing=7)
     d.line([(W / 2 - 60, 196), (W / 2 + 60, 196)], fill=col(SLATE, a), width=2)
     text(d, (W / 2, 236), label, font("Inter-Medium", 24), SLATE, a, spacing=6)

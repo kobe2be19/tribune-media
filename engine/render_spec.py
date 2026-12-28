@@ -26,7 +26,9 @@ spec = {
   "music": {"file": "/path/Fourth Quarter.mp3", "start": 111},
   "out": "/path/out.mp4"
 }
-Total length = 0.8 s cover + scenes + end card (0 s when kind is "none").
+Total length = 0.2 s cover + scenes + end card (0 s when kind is "none").
+The cover is 6 identical frames from frame 0, then a hard cut into the first scene, which is already
+animating on its first frame. Use Buffer thumbnailOffset 0.
 
 THEME: "dark" = the Tribune look (default again from Dec 5, 2026): black field, ivory Caslon serif,
 champagne accents, slate/gray supporting text, tracked small-caps labels. Write labels, kickers, credits and
@@ -45,7 +47,8 @@ SPEC = json.load(open(sys.argv[1]))
 from datetime import datetime, timedelta, timezone
 # Dark (Tribune) theme is the default again from Dec 5, 2026. The white theme (Dec 4-5) is opt-in only.
 THEME = SPEC.get("theme", "dark")
-INTRO = 0.8
+INTRO = 0.2  # 6 frames at 30 fps: long enough to survive re-encoding, short enough to cut straight in
+LEAD = 0.2   # the first scene opens this far into its fade-in, so it is visible on the cut
 STYLE = {"regular": ("Caslon-Regular", IVORY), "italic": ("Caslon-Italic", IVORY),
          "champ": ("Caslon-Italic", CHAMP), "gray": ("Caslon-Regular", GRAY)}
 
@@ -92,7 +95,7 @@ def lines_block(d, lines, cy, a, size=96, rise=0.0):
 def draw(im, d, t, g):
     if t < INTRO:
         im.paste(COVER)
-        a = 1.0 if t < 0.5 else 1 - (t - 0.5) / 0.3
+        a = 1.0
         c = SPEC["cover"]
         text(d, (W / 2, 150), "SUBSTITUTION", font("Inter-SemiBold", 30), IVORY, a, spacing=7)
         d.line([(W / 2 - 60, 196), (W / 2 + 60, 196)], fill=col(CHAMP, a), width=2)
@@ -102,16 +105,18 @@ def draw(im, d, t, g):
             text(d, (W / 2, 1540), c["kicker"], font("Inter-SemiBold", 28), IVORY, a, spacing=5)
         if c.get("credit"):
             text(d, (W / 2, 1830), c["credit"], font("Inter-Medium", 17), IVORY, 0.75 * a, spacing=2)
-        if t > 0.5:
-            im.paste(Image.blend(im, Image.new("RGB", (W, H), BG), (t - 0.5) / 0.3))
         return
     if t < END0:
-        chrome(d, SPEC.get("label", "SUBSTITUTION"), t, TOTAL)
-    for sc, s0 in zip(SCENES, starts):
+        chrome(d, SPEC.get("label", "SUBSTITUTION"), t, TOTAL, fade=False)
+    for i_sc, (sc, s0) in enumerate(zip(SCENES, starts)):
         s1 = s0 + sc.get("dur", 3.0)
-        a = env(t, s0, s1)
+        if t < s0:
+            continue
+        lead = LEAD if i_sc == 0 else 0.0
+        a = env(t + lead, s0, s1 + lead) if t + lead < s0 + 0.45 else env(t, s0, s1)
         if a <= 0:
             continue
+        s0 -= lead
         rise = (1 - ease((t - s0) / 0.6)) * 30
         ty = sc["type"]
         if ty == "statement":
@@ -128,7 +133,7 @@ def draw(im, d, t, g):
                 para(d, W / 2, 470, sc["title"], font("Caslon-Italic", 70), IVORY, a, maxw=880)
             rows = sc["rows"]; top = 640
             for i, (l, r) in enumerate(rows):
-                u = ease((t - s0 - 0.2 - i * 0.15) / 0.5) * a
+                u = ease((t - s0 - (0.0 if lead else 0.2) - i * 0.15) / 0.5) * a
                 y = top + i * 96
                 text(d, (W / 2 - 30, y), l, font("Inter-SemiBold", 36), IVORY, u, anchor="rm", spacing=2)
                 text(d, (W / 2, y), "·", font("Inter-Medium", 36), SLATE, u)
@@ -137,7 +142,7 @@ def draw(im, d, t, g):
             if sc.get("title"):
                 para(d, W / 2, 500, sc["title"], font("Caslon-Italic", 70), IVORY, a, maxw=880)
             items = sc["items"]; mx = sc.get("max") or max(v for _, v, _ in items)
-            p = ease((t - s0 - 0.3) / 1.2)
+            p = ease((t - s0 - (0.0 if lead else 0.3)) / 1.2)
             for i, (lab, v, disp) in enumerate(items):
                 y = 720 + i * 190
                 c = CHAMP if i == 0 else SLATE
@@ -197,7 +202,7 @@ def wpill(d, cx, cy, s, f, a, fill=INK, fg=WHITE):
 def draw_white(im, d, t, g):
     if t < INTRO:
         im.paste(COVER)
-        a = 1.0 if t < 0.5 else 1 - (t - 0.5) / 0.3
+        a = 1.0
         c = SPEC["cover"]
         wchrome(d, 1, 1, WHITE, a)
         wblock(d, c["lines"], 1290, a, size=124, color=WHITE)
@@ -205,8 +210,6 @@ def draw_white(im, d, t, g):
             ltext(d, LX, 1500, c["kicker"], font("InterTight-SemiBold", 36), WHITE, a)
         if c.get("credit"):
             ltext(d, LX, 1840, c["credit"], font("Inter-Medium", 19), WHITE, 0.8 * a)
-        if t > 0.5:
-            im.paste(Image.blend(im, Image.new("RGB", (W, H), WHITE), (t - 0.5) / 0.3))
         return
     wchrome(d, t, TOTAL)
     d.line([(LX, 1700), (LX + MAXW * clamp(t / TOTAL), 1700)], fill=col(INK, 1), width=4)
@@ -266,7 +269,7 @@ if THEME == "white":
 if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[2] == "--preview":
         # contact sheet of key moments for checking before a full render
-        ts = [0.2] + [s0 + 1.2 for s0 in starts]
+        ts = [0.0] + [s0 + 1.2 for s0 in starts]
         if END_DUR > 0:
             ts.append(END0 + min(1.2, END_DUR * 0.8))
         elif starts:
