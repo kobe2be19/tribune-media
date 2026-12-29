@@ -15,12 +15,12 @@ spec = {
      {"type": "number", "value": "22.6", "unit": "feet", "caption": "AVERAGE DISTANCE", "dur": 3.0},
      {"type": "list", "title": "Last night", "rows": [["NEVADA 57", "56 WASHINGTON ST."]], "dur": 4.0},
      {"type": "bars", "title": "Threes made", "items": [["HAWKS", 19, "19/42"], ["KNICKS", 11, "11/39"]], "dur": 4.0},
-     {"type": "point", "dur": 2.15,               # one analytical point with one chart
+     {"type": "point", "dur": 2.88,               # one analytical point with one chart
         "context": "HOME 55 · AWAY 51 · FINAL",    # optional short line, on the first point
         "lines": [["The bench", "regular"], ["got real minutes.", "champ"]],
         "graph": {"kind": "bars", "anim": "grow",   # kinds and entrances in charts.py
                   "title": "BENCH MINUTES", "items": [["HOME", 48, "48"], ["AWAY", 20, "20"]]}},
-     {"type": "feature", "dur": 2.35,             # closing: a simplified view of one app feature
+     {"type": "feature", "dur": 3.16,             # closing: a simplified view of one app feature
         "feature": "Rotation plan",                # a key of FEATURES in features.py
         "lines": [["Plan the bench", "regular"], ["before tip-off.", "champ"]]},
      {"type": "endcard", "kind": "app", "hook": "The coaching app for the bench.", "dur": 1.5}
@@ -35,7 +35,7 @@ spec = {
   "out": "/path/out.mp4"
 }
 Total length = 0.2 s cover + scenes + end card (0 s when kind is "none").
-Every video is exactly 9 s total. Scene durations are scaled up or down to fit.
+Every video is exactly 12 s total. Scene durations are scaled up or down to fit.
 point: up to 2 lines of about 20 characters and one chart of items [label, value, display].
 Chart kinds: bars, line, donut, split, timeline, dots, delta. See charts.py.
 feature: the feature name, its simplified view, and up to 2 decision lines of about 22 characters.
@@ -62,7 +62,7 @@ from datetime import datetime, timedelta, timezone
 # Dark (Tribune) theme is the default again from Dec 5, 2026. The white theme (Dec 4-5) is opt-in only.
 THEME = SPEC.get("theme", "dark")
 INTRO = 0.2  # 6 frames at 30 fps: long enough to survive re-encoding, short enough to cut straight in
-FIN, FOUT = 0.1, 0.08  # quick fades for the 9 s format
+FIN, FOUT = 0.1, 0.08  # quick fades for the 12 s format
 BAR = 0.15  # bars reach full length quickly so the final numbers hold
 LEAD = 0.05  # the first scene opens this far into its fade-in, so it is visible on the cut
 STYLE = {"regular": ("Caslon-Regular", IVORY), "italic": ("Caslon-Italic", IVORY),
@@ -96,7 +96,7 @@ else:
     END_CFG = {"kind": "app"}
 END_CFG.setdefault("kind", "app")
 END_DUR = 0.0 if END_CFG.get("kind") == "none" else float(END_CFG.get("dur", 1.5))
-TOTAL_LEN = 9.0
+TOTAL_LEN = 12.0
 for sc in SCENES:
     ty = sc.get("type")
     if ty in ("point", "feature") and not 1 <= len(sc.get("lines", [])) <= 2:
